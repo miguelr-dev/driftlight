@@ -11,9 +11,10 @@ You're a lone scavenger pilot who picks up a mysterious signal from a dead star 
 | Member | Main focus | Also works on |
 |---|---|---|
 | **Miguel Reese** | Ship flight, space combat, warp drive, ship upgrades | Visual effects, gameplay systems |
-| **Mark Guggenheim** | Planet surfaces, on-foot exploration, tools, HUD and menus | Level design, story, audio |
+| **Mark Guggenheim** | Planet surfaces, on-foot exploration, tools, HUD and menus | Level design, story |
+| **Enzo Weiss** | Audio: sound effects, music and ambience | Playtesting, balancing, the gameplay video |
 
-We both work across the whole stack: the "backend" (gameplay code, AI, upgrade and save data) and the "frontend" (scenes, UI, effects, anything the player sees). The focus areas above say who owns what, so we can work in parallel without stepping on each other's scenes.
+We all work across the whole stack: the "backend" (gameplay code, AI, upgrade and save data) and the "frontend" (scenes, UI, effects, anything the player sees). The focus areas above say who owns what, so we can work in parallel without stepping on each other's scenes.
 
 ---
 
@@ -65,10 +66,16 @@ Glacius, Mirage, Abyssa, Prism and Hollow, the grapple, and a full upgrade shop.
 - Story: the three signal-fragment logs and the final reveal (`docs/STORY.md`)
 - Tools on foot: scanner and jetpack
 
-### Both of us
+### Enzo Weiss
+- Replace the placeholder sound effects (synthesised in `Sfx.cs`) with recorded or designed ones: blasters, explosions, warp, pickups
+- Music for each stop: The Drift, Verdance, Cinder and The Source
+- Ambience: engine hum, jungle at dusk on Verdance, lava and eruptions on Cinder
+- Playtesting and balancing the 10-minute run
+- Recording and editing the final gameplay video
+
+### All of us
 - Playtesting and balancing
-- Sound effects and music
-- The gameplay video and final polish
+- Final polish
 
 ---
 
