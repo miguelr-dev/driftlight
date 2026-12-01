@@ -44,6 +44,9 @@ namespace Driftlight
 
         // Combat section
         Image hullFill;
+        Text healthReadout;
+        Text healthWarning;
+        public static readonly Color Healthy = new Color(0.35f, 1f, 0.65f);
         Image shieldFill;
         Text salvageText;
         RectTransform hitMarker;
@@ -288,7 +291,10 @@ namespace Driftlight
             flashRect.SetAsFirstSibling();
 
             shieldFill = Bar("SHIELDS", flightGroup, new Vector2(60f, 108f), 300f, Accent);
-            hullFill = Bar("HULL", flightGroup, new Vector2(60f, 156f), 300f, Warning);
+            hullFill = Bar("SHIP HEALTH", flightGroup, new Vector2(60f, 166f), 420f, Healthy);
+            hullFill.rectTransform.parent.GetComponent<RectTransform>().sizeDelta = new Vector2(420f, 16f);
+            healthReadout = Label("Health Value", flightGroup, new Vector2(0f, 0f), new Vector2(60f, 216f), new Vector2(420f, 40f), 32, TextAnchor.LowerLeft, Healthy);
+            healthWarning = Label("Health Warning", flightGroup, new Vector2(0.5f, 0f), new Vector2(0f, 66f), new Vector2(700f, 32f), 22, TextAnchor.MiddleCenter, Warning);
 
             Label("Salvage Label", flightGroup, new Vector2(1f, 0f), new Vector2(-60f, 196f), new Vector2(300f, 24f), 18, TextAnchor.LowerRight, AccentDim).text = "SALVAGE";
             salvageText = Label("Salvage", flightGroup, new Vector2(1f, 0f), new Vector2(-60f, 150f), new Vector2(300f, 46f), 36, TextAnchor.LowerRight, Amber);
@@ -324,6 +330,12 @@ namespace Driftlight
             {
                 SetBar(hullFill, shipHealth.Hull01);
                 SetBar(shieldFill, shipHealth.Shield01);
+                Color healthColor = shipHealth.Hull01 <= 0.3f ? Warning : shipHealth.Hull01 <= 0.6f ? Amber : Healthy;
+                hullFill.color = healthColor;
+                healthReadout.color = healthColor;
+                healthReadout.text = $"{Mathf.CeilToInt(shipHealth.Hull)} / {Mathf.CeilToInt(shipHealth.maxHull)}";
+                healthWarning.text = shipHealth.IsDead ? "SHIP DESTROYED" : shipHealth.Hull01 <= 0.3f ? "CRITICAL HULL — EVADE INCOMING FIRE" : "";
+                healthWarning.color = new Color(Warning.r, Warning.g, Warning.b, 0.7f + 0.3f * Mathf.Sin(Time.time * 5f));
             }
             salvageText.text = GameState.Salvage.ToString("0000");
             UpdateEnemyMarkers();
