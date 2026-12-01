@@ -362,7 +362,7 @@ namespace Driftlight
                 RectTransformUtility.ScreenPointToLocalPointInRectangle(root, screen, null, out Vector2 local);
                 marker.anchoredPosition = local;
                 float distance = Vector3.Distance(cam.transform.position, drones[i].transform.position);
-                float size = onScreen ? Mathf.Clamp(900f / Mathf.Max(distance, 1f), 0.7f, 1.6f) : 0.8f;
+                float size = onScreen ? Mathf.Clamp(100f / Mathf.Max(distance, 1f), 0.65f, 2f) : 0.8f;
                 marker.localScale = Vector3.one * size;
                 marker.localRotation = Quaternion.identity;
             }
@@ -370,17 +370,14 @@ namespace Driftlight
 
         RectTransform BuildEnemyMarker()
         {
-            // A diamond outline made of four short bars.
-            var marker = Rect("Enemy Marker", flightGroup, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(30f, 30f));
+            // Open brackets leave the actual spacecraft visible inside the target marker.
+            var marker = Rect("Enemy Marker", flightGroup, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(60f, 60f));
             marker.pivot = new Vector2(0.5f, 0.5f);
-            for (int i = 0; i < 4; i++)
+            foreach (float side in new[] { -1f, 1f })
             {
-                float angle = 45f + 90f * i;
-                Vector2 offset = new Vector2(Mathf.Cos(angle * Mathf.Deg2Rad), Mathf.Sin(angle * Mathf.Deg2Rad)) * 9f;
-                var bar = Box("Edge", marker, new Vector2(0.5f, 0.5f), offset, new Vector2(15f, 2.5f), Warning);
-                bar.rectTransform.pivot = new Vector2(0.5f, 0.5f);
-                bar.rectTransform.anchoredPosition = offset;
-                bar.rectTransform.localRotation = Quaternion.Euler(0f, 0f, angle + 90f);
+                Box("Side", marker, new Vector2(0.5f, 0.5f), new Vector2(side * 28f, 0f), new Vector2(2f, 32f), Warning);
+                foreach (float end in new[] { -1f, 1f })
+                    Box("Corner", marker, new Vector2(0.5f, 0.5f), new Vector2(side * 24f, end * 16f), new Vector2(10f, 2f), Warning);
             }
             return marker;
         }

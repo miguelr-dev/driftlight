@@ -51,7 +51,7 @@ namespace Driftlight
                 while (EnemyDrone.Active.Count > 0)
                 {
                     int left = EnemyDrone.Active.Count;
-                    Hud.Instance?.SetObjective(left == 1 ? "Destroy the last drone" : $"Destroy the drones ({left} left)");
+                    Hud.Instance?.SetObjective(left == 1 ? "Destroy the last fighter" : $"Destroy the fighters ({left} left)");
                     yield return null;
                 }
 
