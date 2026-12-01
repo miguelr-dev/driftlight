@@ -32,6 +32,12 @@ namespace Driftlight
         IEnumerator Start()
         {
             yield return null;
+            var player = ShipController.Player;
+            if (player)
+            {
+                MedKitPickup.Spawn(player.transform.TransformPoint(new Vector3(-25f, 0f, 85f)));
+                MedKitPickup.Spawn(player.transform.TransformPoint(new Vector3(30f, 8f, 145f)));
+            }
             Hud.Instance?.ShowTitle(areaTitle, areaSubtitle, 4.5f);
             Hud.Instance?.SetObjective(introObjective);
             yield return new WaitForSeconds(startDelay);

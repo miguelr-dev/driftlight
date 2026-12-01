@@ -128,6 +128,7 @@ namespace Driftlight
         {
             if (explosionPrefab) Instantiate(explosionPrefab, transform.position, Quaternion.identity);
             GameState.AddSalvage(salvageReward);
+            MedKitPickup.Spawn(transform.position);
             Sfx.Play(Sfx.Explosion, transform.position, 1f);
             var player = ShipController.Player;
             if (player && Vector3.Distance(player.transform.position, transform.position) < 160f) ChaseCamera.Shake(0.35f);

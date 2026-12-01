@@ -21,6 +21,8 @@ namespace Driftlight
             drone.spinner = null;
             drone.blaster.muzzles = Build(drone.visual, materials[0], materials[1], materials[2], materials[3], materials[4]);
             drone.blaster.fireRate = 1.6f;
+            drone.Health.maxHull = 35f;
+            drone.Health.Restore();
             drone.speed = 72f;
             drone.acceleration = 50f;
             drone.turnSpeed = 2.8f;
