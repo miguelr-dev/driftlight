@@ -63,6 +63,15 @@ namespace Driftlight
             }
         }
 
+        /// <summary>Repair living hull only; returns the amount actually restored.</summary>
+        public float Heal(float amount)
+        {
+            if (IsDead || amount <= 0f || float.IsNaN(amount) || float.IsInfinity(amount)) return 0f;
+            float restored = Mathf.Min(amount, Mathf.Max(0f, maxHull - Hull));
+            Hull += restored;
+            return restored;
+        }
+
         public void Restore()
         {
             Hull = maxHull;

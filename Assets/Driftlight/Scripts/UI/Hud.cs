@@ -44,6 +44,12 @@ namespace Driftlight
 
         // Combat section
         Image hullFill;
+        Text healthReadout;
+        Text healthWarning;
+        Text repairNotice;
+        Text medKitMarker;
+        float repairNoticeTimer;
+        public static readonly Color Healthy = new Color(0.35f, 1f, 0.65f);
         Image shieldFill;
         Text salvageText;
         RectTransform hitMarker;
@@ -288,7 +294,13 @@ namespace Driftlight
             flashRect.SetAsFirstSibling();
 
             shieldFill = Bar("SHIELDS", flightGroup, new Vector2(60f, 108f), 300f, Accent);
-            hullFill = Bar("HULL", flightGroup, new Vector2(60f, 156f), 300f, Warning);
+            hullFill = Bar("SHIP HEALTH", flightGroup, new Vector2(60f, 166f), 420f, Healthy);
+            hullFill.rectTransform.parent.GetComponent<RectTransform>().sizeDelta = new Vector2(420f, 16f);
+            healthReadout = Label("Health Value", flightGroup, new Vector2(0f, 0f), new Vector2(60f, 216f), new Vector2(420f, 40f), 32, TextAnchor.LowerLeft, Healthy);
+            healthWarning = Label("Health Warning", flightGroup, new Vector2(0.5f, 0f), new Vector2(0f, 66f), new Vector2(700f, 32f), 22, TextAnchor.MiddleCenter, Warning);
+
+            repairNotice = Label("Repair Notice", flightGroup, new Vector2(0.5f, 0f), new Vector2(0f, 112f), new Vector2(700f, 32f), 24, TextAnchor.MiddleCenter, Healthy);
+            medKitMarker = Label("Med Kit Marker", flightGroup, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(280f, 54f), 18, TextAnchor.MiddleCenter, Healthy);
 
             Label("Salvage Label", flightGroup, new Vector2(1f, 0f), new Vector2(-60f, 196f), new Vector2(300f, 24f), 18, TextAnchor.LowerRight, AccentDim).text = "SALVAGE";
             salvageText = Label("Salvage", flightGroup, new Vector2(1f, 0f), new Vector2(-60f, 150f), new Vector2(300f, 46f), 36, TextAnchor.LowerRight, Amber);
@@ -324,9 +336,57 @@ namespace Driftlight
             {
                 SetBar(hullFill, shipHealth.Hull01);
                 SetBar(shieldFill, shipHealth.Shield01);
+                Color healthColor = shipHealth.Hull01 <= 0.3f ? Warning : shipHealth.Hull01 <= 0.6f ? Amber : Healthy;
+                hullFill.color = healthColor;
+                healthReadout.color = healthColor;
+                healthReadout.text = $"{Mathf.CeilToInt(shipHealth.Hull)} / {Mathf.CeilToInt(shipHealth.maxHull)}";
+                healthWarning.text = shipHealth.IsDead ? "SHIP DESTROYED" : shipHealth.Hull01 <= 0.3f ? "CRITICAL HULL — COLLECT A GREEN MED KIT" : "";
+                healthWarning.color = new Color(Warning.r, Warning.g, Warning.b, 0.7f + 0.3f * Mathf.Sin(Time.time * 5f));
             }
             salvageText.text = GameState.Salvage.ToString("0000");
             UpdateEnemyMarkers();
+            UpdateMedKitMarker();
+            repairNoticeTimer -= dt;
+            repairNotice.enabled = repairNoticeTimer > 0f;
+        }
+
+        public void ShowRepair(float amount)
+        {
+            repairNotice.text = $"+{Mathf.RoundToInt(amount)} HEALTH — MED KIT COLLECTED";
+            repairNoticeTimer = 3f;
+        }
+
+        void UpdateMedKitMarker()
+        {
+            var cam = Camera.main;
+            MedKitPickup nearest = null;
+            float distance = float.MaxValue;
+            foreach (var kit in MedKitPickup.Active)
+            {
+                float d = Vector3.Distance(ship.transform.position, kit.transform.position);
+                if (d < distance) { nearest = kit; distance = d; }
+            }
+            medKitMarker.enabled = cam && nearest;
+            if (!medKitMarker.enabled) return;
+            Vector3 screen = cam.WorldToScreenPoint(nearest.transform.position);
+            bool behind = screen.z <= 0f;
+            Vector2 centre = new Vector2(Screen.width, Screen.height) * 0.5f;
+            Vector2 direction = (Vector2)screen - centre;
+            if (behind) direction = -direction;
+            float marginX = Screen.width * 0.12f;
+            float marginY = Screen.height * 0.12f;
+            bool offscreen = behind || screen.x < marginX || screen.x > Screen.width - marginX || screen.y < marginY || screen.y > Screen.height - marginY;
+            if (offscreen)
+            {
+                if (direction.sqrMagnitude < 1f) direction = Vector2.down;
+                float scale = Mathf.Min((centre.x - marginX) / Mathf.Max(Mathf.Abs(direction.x), 0.001f),
+                    (centre.y - marginY) / Mathf.Max(Mathf.Abs(direction.y), 0.001f));
+                screen = centre + direction * scale;
+            }
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(root, screen, null, out Vector2 local);
+            medKitMarker.rectTransform.anchoredPosition = local + (offscreen ? Vector2.zero : Vector2.down * 42f);
+            string hint = shipHealth && shipHealth.Hull >= shipHealth.maxHull ? "HEALTH FULL" : "FLY CLOSE TO COLLECT";
+            medKitMarker.text = $"+ MED KIT  {distance:0}m\n{hint}";
         }
 
         void UpdateEnemyMarkers()
@@ -362,7 +422,7 @@ namespace Driftlight
                 RectTransformUtility.ScreenPointToLocalPointInRectangle(root, screen, null, out Vector2 local);
                 marker.anchoredPosition = local;
                 float distance = Vector3.Distance(cam.transform.position, drones[i].transform.position);
-                float size = onScreen ? Mathf.Clamp(900f / Mathf.Max(distance, 1f), 0.7f, 1.6f) : 0.8f;
+                float size = onScreen ? Mathf.Clamp(100f / Mathf.Max(distance, 1f), 0.65f, 2f) : 0.8f;
                 marker.localScale = Vector3.one * size;
                 marker.localRotation = Quaternion.identity;
             }
@@ -370,17 +430,14 @@ namespace Driftlight
 
         RectTransform BuildEnemyMarker()
         {
-            // A diamond outline made of four short bars.
-            var marker = Rect("Enemy Marker", flightGroup, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(30f, 30f));
+            // Open brackets leave the actual spacecraft visible inside the target marker.
+            var marker = Rect("Enemy Marker", flightGroup, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(60f, 60f));
             marker.pivot = new Vector2(0.5f, 0.5f);
-            for (int i = 0; i < 4; i++)
+            foreach (float side in new[] { -1f, 1f })
             {
-                float angle = 45f + 90f * i;
-                Vector2 offset = new Vector2(Mathf.Cos(angle * Mathf.Deg2Rad), Mathf.Sin(angle * Mathf.Deg2Rad)) * 9f;
-                var bar = Box("Edge", marker, new Vector2(0.5f, 0.5f), offset, new Vector2(15f, 2.5f), Warning);
-                bar.rectTransform.pivot = new Vector2(0.5f, 0.5f);
-                bar.rectTransform.anchoredPosition = offset;
-                bar.rectTransform.localRotation = Quaternion.Euler(0f, 0f, angle + 90f);
+                Box("Side", marker, new Vector2(0.5f, 0.5f), new Vector2(side * 28f, 0f), new Vector2(2f, 32f), Warning);
+                foreach (float end in new[] { -1f, 1f })
+                    Box("Corner", marker, new Vector2(0.5f, 0.5f), new Vector2(side * 24f, end * 16f), new Vector2(10f, 2f), Warning);
             }
             return marker;
         }

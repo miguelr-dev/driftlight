@@ -146,6 +146,26 @@ Glacius, Mirage, Abyssa, Prism and Hollow, the grapple, and a full upgrade shop.
 | Space | Jump |
 | E | Interact (recover signal fragments) |
 
+### Fighters, health and med kits
+
+Hostile ships now have swept wings, twin cannons and visible cockpits. They fly toward
+you, fire, break away after a close pass, and return for another attack. Red brackets
+mark their position without covering the ship.
+
+The lower-left **SHIP HEALTH** bar shows current / maximum hull, changes from green
+to amber to red, and warns at 30% health. Shields still absorb damage first and recharge.
+
+Fly toward the green **+ MED KIT** marker to repair **35 hull**. Two supply crates start
+near your ship, and destroyed fighters drop more. Kits pull toward you within 22 metres
+and collect within 7 metres, including fast boosted passes. Full health leaves a kit
+intact; supplies expire after 90 seconds, with at most six in the scene. The nearest
+kit has a distance marker and collecting one shows the amount actually repaired.
+
+Existing scenes upgrade legacy drones at runtime. No scene regeneration is needed.
+`DRIFTLIGHT > Rebuild Enemy Fighter Prefab` optionally saves the new model to the existing
+prefab without rebuilding either scene. `DRIFTLIGHT > Validate Combat` checks healing,
+shield interaction, death handling and pickup pass-through distances.
+
 ### Screenshots
 
 | The Drift | Verdance |

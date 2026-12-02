@@ -136,46 +136,50 @@ namespace Driftlight.EditorTools
             }
         }
 
+        [MenuItem("DRIFTLIGHT/Rebuild Enemy Fighter Prefab", priority = 50)]
+        public static void RebuildEnemyFighter()
+        {
+            var bolt = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabsDir}/Enemy Bolt.prefab");
+            var explosion = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabsDir}/Explosion.prefab");
+            BuildDronePrefab(bolt.GetComponent<Projectile>(), explosion);
+            AssetDatabase.SaveAssets();
+            Debug.Log("[DRIFTLIGHT] Enemy fighter prefab rebuilt; scenes preserved.");
+        }
+
         static EnemyDrone BuildDronePrefab(Projectile enemyBolt, GameObject explosion)
         {
-            var shell = Lit("Drone Shell", new Color(0.1f, 0.1f, 0.12f), 0.75f, 0.5f);
-            var band = Lit("Drone Band", new Color(0.35f, 0.36f, 0.4f), 0.6f, 0.4f);
-            var accent = Lit("Drone Accent", new Color(0.4f, 0.05f, 0.04f), 0.5f, 0f, new Color(1.2f, 0.08f, 0.04f));
-            var eye = Unlit("Drone Eye", new Color(6f, 0.7f, 0.3f));
+            var shell = Lit("Fighter Hull", new Color(0.5f, 0.57f, 0.66f), 0.6f, 0.3f);
+            var dark = Lit("Fighter Armor", new Color(0.12f, 0.16f, 0.22f), 0.5f, 0.4f);
+            var accent = Lit("Fighter Stripe", new Color(0.85f, 0.12f, 0.07f), 0.4f, 0f,
+                new Color(0.3f, 0.025f, 0.01f));
+            var glass = Unlit("Fighter Canopy", new Color(0.25f, 0.75f, 0.95f));
+            var engine = Unlit("Fighter Exhaust", new Color(2.5f, 0.65f, 0.15f));
 
+            // Keep the prefab name/GUID so existing encounters pick up the new fighter.
             var root = new GameObject("Enemy Drone");
-            root.AddComponent<SphereCollider>().radius = 1.7f;
+            var collider = root.AddComponent<BoxCollider>();
+            collider.size = new Vector3(10f, 2.2f, 9f);
             var health = root.AddComponent<Health>();
             health.team = Team.Enemy;
-            health.maxHull = 30f;
+            health.maxHull = 35f;
 
             var visual = Empty("Visual", root.transform, Vector3.zero).transform;
-            Part("Shell", Sphere, visual, Vector3.zero, Vector3.zero, Vector3.one * 2.4f, shell);
-            Part("Band", Cylinder, visual, Vector3.zero, new Vector3(90f, 0f, 0f), new Vector3(2.7f, 0.16f, 2.7f), band);
-            Part("Eye", Sphere, visual, new Vector3(0f, 0f, 1.02f), Vector3.zero, new Vector3(0.95f, 0.95f, 0.5f), eye);
-            PointLight("Eye Light", visual, new Vector3(0f, 0f, 1.8f), new Color(1f, 0.25f, 0.1f), 5f, 16f);
+            var muzzles = FighterModel.Build(visual, shell, dark, accent, glass, engine);
 
-            var spinner = Empty("Spinner", visual, Vector3.zero).transform;
-            for (int i = 0; i < 3; i++)
-            {
-                float angle = i * 120f;
-                Vector3 dir = Quaternion.Euler(0f, 0f, angle) * Vector3.up;
-                Part($"Fin {i}", Cube, spinner, dir * 1.55f + new Vector3(0f, 0f, -0.3f), new Vector3(0f, 0f, angle), new Vector3(0.28f, 1.3f, 1.3f), accent);
-            }
-
-            var muzzle = Empty("Muzzle", visual, new Vector3(0f, 0f, 1.7f)).transform;
             var blaster = root.AddComponent<Blaster>();
             blaster.projectilePrefab = enemyBolt;
-            blaster.muzzles = new[] { muzzle };
+            blaster.muzzles = muzzles;
             blaster.team = Team.Enemy;
-            blaster.fireRate = 1f;
+            blaster.fireRate = 1.6f;
             blaster.spread = 4f;
             blaster.volume = 0.22f;
 
             var drone = root.AddComponent<EnemyDrone>();
             drone.blaster = blaster;
             drone.visual = visual;
-            drone.spinner = spinner;
+            drone.speed = 72f;
+            drone.acceleration = 50f;
+            drone.turnSpeed = 2.8f;
             drone.explosionPrefab = explosion;
 
             return SavePrefab(root, "Enemy Drone").GetComponent<EnemyDrone>();

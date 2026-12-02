@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Driftlight
 {
     /// <summary>
-    /// A hostile drone that circles the player at a set distance, leads its shots and keeps apart
+    /// A hostile fighter that approaches the player, breaks away after each pass and keeps apart
     /// from other drones. Gives salvage when destroyed.
     /// </summary>
     [RequireComponent(typeof(Health))]
@@ -36,8 +36,8 @@ namespace Driftlight
         public Health Health { get; private set; }
         public Vector3 Velocity { get; private set; }
 
-        Vector3 orbitAxis;
-        float wobble;
+        Vector3 breakDirection;
+        float breakUntil;
         float fireReadyTime;
         float punch;
         Health playerHealth;
@@ -48,8 +48,10 @@ namespace Driftlight
             Health.Died += OnDied;
             Health.Damaged += (amount, point) => punch = 1f;
             if (!blaster) blaster = GetComponentInChildren<Blaster>();
-            orbitAxis = Random.onUnitSphere;
-            wobble = Random.value * 10f;
+
+            // Upgrade old serialized prefabs without rebuilding teammates' scenes.
+            if (visual && visual.Find("Shell") && blaster)
+                gameObject.AddComponent<FighterModel>().Upgrade(this);
             fireReadyTime = Time.time + Random.Range(firstShotDelay.x, firstShotDelay.y);
         }
 
@@ -67,18 +69,16 @@ namespace Driftlight
                 if (!playerHealth) playerHealth = player.GetComponent<Health>();
                 Vector3 toPlayer = player.transform.position - transform.position;
                 float distance = toPlayer.magnitude;
-                Vector3 away = -toPlayer / Mathf.Max(distance, 0.01f);
-
-                Vector3 tangent = Vector3.Cross(away, orbitAxis);
-                if (tangent.sqrMagnitude < 0.01f) tangent = Vector3.Cross(away, Vector3.up);
-                tangent.Normalize();
-
-                wobble += dt;
-                Vector3 desired = player.transform.position + player.Velocity * 0.5f
-                                  + away * preferredDistance
-                                  + tangent * orbitStrength
-                                  + Vector3.up * Mathf.Sin(wobble * 1.3f) * 8f;
-                desiredVelocity = Vector3.ClampMagnitude((desired - transform.position) * 1.1f, speed);
+                // Close in visibly, then fly past and turn for another attack run.
+                bool breaking = Time.time < breakUntil;
+                if (!breaking && distance < 28f)
+                {
+                    breakDirection = (transform.forward + transform.right * Random.Range(-0.6f, 0.6f)).normalized;
+                    breakUntil = Time.time + 2.2f;
+                    breaking = true;
+                }
+                Vector3 approach = toPlayer + player.Velocity * 0.35f;
+                desiredVelocity = (breaking ? breakDirection : approach.normalized) * speed;
 
                 // Keep some space from other drones.
                 foreach (var other in Active)
@@ -94,12 +94,12 @@ namespace Driftlight
                 Vector3 lead = player.transform.position + player.Velocity * (distance / boltSpeed);
                 Vector3 aim = lead - transform.position;
                 if (aim.sqrMagnitude > 0.01f)
-                    transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(aim), 1f - Mathf.Exp(-turnSpeed * dt));
+                    transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(breaking ? breakDirection : aim), 1f - Mathf.Exp(-turnSpeed * dt));
 
                 if (blaster)
                 {
                     bool playerAlive = !(playerHealth && playerHealth.IsDead) && player.ControlsEnabled;
-                    blaster.triggerHeld = playerAlive && Time.time > fireReadyTime && distance < fireRange
+                    blaster.triggerHeld = playerAlive && !breaking && Time.time > fireReadyTime && distance < fireRange
                                           && Vector3.Angle(transform.forward, aim) < fireAngle;
                     blaster.externalVelocity = Velocity;
                     blaster.aimPoint = lead; // bolts go where the player will be, not where the drone happens to face
@@ -117,7 +117,10 @@ namespace Driftlight
             if (visual)
             {
                 punch = Mathf.MoveTowards(punch, 0f, dt * 5f);
-                visual.localScale = Vector3.one * (1f + punch * 0.3f);
+                visual.localScale = Vector3.one * (1f + punch * 0.1f);
+                float bank = -Vector3.Dot(transform.right, Velocity) * 0.8f;
+                visual.localRotation = Quaternion.Slerp(visual.localRotation,
+                    Quaternion.Euler(0f, 0f, Mathf.Clamp(bank, -35f, 35f)), dt * 5f);
             }
         }
 
@@ -125,6 +128,7 @@ namespace Driftlight
         {
             if (explosionPrefab) Instantiate(explosionPrefab, transform.position, Quaternion.identity);
             GameState.AddSalvage(salvageReward);
+            MedKitPickup.Spawn(transform.position);
             Sfx.Play(Sfx.Explosion, transform.position, 1f);
             var player = ShipController.Player;
             if (player && Vector3.Distance(player.transform.position, transform.position) < 160f) ChaseCamera.Shake(0.35f);
