@@ -20,6 +20,11 @@ namespace Driftlight.EditorTools
 
         static void Build(BuildTarget target, string path)
         {
+            var packages = UnityEditor.PackageManager.PackageInfo.GetAllRegisteredPackages();
+            foreach (string required in new[] { "com.unity.modules.terrain", "com.unity.modules.terrainphysics" })
+                if (!packages.Any(package => package.name == required))
+                    throw new System.Exception($"[DRIFTLIGHT] Cannot build Verdance without {required}. Enable it in Packages/manifest.json.");
+
             PlayerSettings.runInBackground = true;
             PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
             PlayerSettings.defaultScreenWidth = 1600;

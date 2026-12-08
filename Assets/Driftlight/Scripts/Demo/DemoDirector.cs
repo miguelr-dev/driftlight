@@ -16,6 +16,7 @@ namespace Driftlight
         float fragmentTime = -1f;
         SignalFragment fragment;
         bool jumped;
+        float nextReport = 15f;
 
         void OnEnable() => SceneManager.sceneLoaded += OnSceneLoaded;
         void OnDisable() => SceneManager.sceneLoaded -= OnSceneLoaded;
@@ -56,6 +57,20 @@ namespace Driftlight
         void Update()
         {
             elapsed += Time.deltaTime;
+            if (elapsed >= nextReport)
+            {
+                nextReport += 15f;
+                var walker = PlayerFootController.Player;
+                if (walker && walker.transform.position.y < -50f)
+                {
+                    Debug.LogError("[DEMO] Planet traversal failed: player fell below the terrain.");
+                    Application.Quit(1);
+                    enabled = false;
+                    return;
+                }
+                if (walker && fragment)
+                    Debug.Log($"[DEMO] Planet progress: position={walker.transform.position}, distance={Vector3.Distance(walker.transform.position, fragment.transform.position):0.0}m, grounded={walker.IsGrounded}, collected={fragment.Collected}");
+            }
             if (fragment && fragment.Collected && fragmentTime < 0f)
             {
                 fragmentTime = elapsed;

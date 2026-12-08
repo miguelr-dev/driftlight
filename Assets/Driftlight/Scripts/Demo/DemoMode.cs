@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using Object = UnityEngine.Object;
 
 namespace Driftlight
@@ -32,12 +33,30 @@ namespace Driftlight
                 else if (args[i] == "-capture" && i + 1 < args.Length) CaptureFolder = args[++i];
                 else if (args[i] == "-scene" && i + 1 < args.Length) StartScene = args[++i];
             }
+            // Keep automated movement representative of interactive play rather than
+            // running tiny headless steps below CharacterController's movement threshold.
+            if (Autoplay) Application.targetFrameRate = 60;
+            if (!Autoplay && !string.IsNullOrEmpty(StartScene))
+                SceneManager.sceneLoaded += LoadRequestedScene;
             if (!Autoplay && CaptureFolder == null) return;
 
             var go = new GameObject("Demo Mode");
             Object.DontDestroyOnLoad(go);
             if (Autoplay) go.AddComponent<DemoDirector>();
             if (CaptureFolder != null) go.AddComponent<FrameCapture>().folder = CaptureFolder;
+        }
+        // Allow manual playtesting/resuming on a planet without enabling the autopilot.
+        static void LoadRequestedScene(Scene scene, LoadSceneMode mode)
+        {
+            SceneManager.sceneLoaded -= LoadRequestedScene;
+            if (scene.name == StartScene) return;
+            if (!Application.CanStreamedLevelBeLoaded(StartScene))
+            {
+                Debug.LogError($"[DRIFTLIGHT] Requested scene is not in the build: {StartScene}");
+                return;
+            }
+            Debug.Log($"[DRIFTLIGHT] Starting manual play in {StartScene}");
+            SceneManager.LoadScene(StartScene);
         }
     }
 }
