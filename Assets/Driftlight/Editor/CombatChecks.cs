@@ -90,6 +90,42 @@ namespace Driftlight.EditorTools
             }
         }
 
+        public static void RunPlanetControls()
+        {
+            bool hadSensitivity = PlayerPrefs.HasKey(ShipPlayerInput.SensitivityKey);
+            bool hadMode = PlayerPrefs.HasKey(ShipPlayerInput.KeyboardModeKey);
+            float oldSensitivity = PlayerPrefs.GetFloat(ShipPlayerInput.SensitivityKey, 1f);
+            int oldMode = PlayerPrefs.GetInt(ShipPlayerInput.KeyboardModeKey, 0);
+            var player = new GameObject("Planet input check (temporary)");
+            try
+            {
+                var input = player.AddComponent<PlayerFootInput>();
+                PlayerPrefs.SetInt(ShipPlayerInput.KeyboardModeKey, 0);
+                PlayerPrefs.SetFloat(ShipPlayerInput.SensitivityKey, 1f);
+                var standard = input.CalculateLook(new Vector2(10f, 0f), Vector2.zero, true, 0.02f);
+                PlayerPrefs.SetFloat(ShipPlayerInput.SensitivityKey, 2f);
+                Check(input.CalculateLook(new Vector2(10f, 0f), Vector2.zero, true, 0.02f) == standard * 2f,
+                    "Verdance uses the sensitivity saved during flight");
+                Check(input.CalculateLook(Vector2.one, Vector2.zero, false, 0.02f) == Vector2.zero,
+                    "An unlocked pointer does not rotate the planet camera");
+                PlayerPrefs.SetInt(ShipPlayerInput.KeyboardModeKey, 1);
+                Check(input.CalculateLook(Vector2.one * 500f, Vector2.zero, true, 0.02f) == Vector2.zero,
+                    "Keyboard mode ignores accidental trackpad touches on Verdance");
+                var turn = input.CalculateLook(Vector2.zero, Vector2.right, false, 0.02f);
+                Check(turn.x > 0f && turn.y == 0f, "Arrow keys turn the planet camera without mouse lock");
+                Debug.Log("[DRIFTLIGHT] Verdance sensitivity, keyboard look and pointer-lock checks passed.");
+            }
+            finally
+            {
+                Object.DestroyImmediate(player);
+                if (hadSensitivity) PlayerPrefs.SetFloat(ShipPlayerInput.SensitivityKey, oldSensitivity);
+                else PlayerPrefs.DeleteKey(ShipPlayerInput.SensitivityKey);
+                if (hadMode) PlayerPrefs.SetInt(ShipPlayerInput.KeyboardModeKey, oldMode);
+                else PlayerPrefs.DeleteKey(ShipPlayerInput.KeyboardModeKey);
+                PlayerPrefs.Save();
+            }
+        }
+
         static void Check(bool condition, string message)
         {
             if (!condition) throw new Exception("Combat check failed: " + message);

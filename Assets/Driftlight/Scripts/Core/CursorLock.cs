@@ -4,7 +4,7 @@ using UnityEngine.EventSystems;
 
 namespace Driftlight
 {
-    /// <summary>Locks the mouse while playing. Esc frees it; clicking the game locks it again.</summary>
+    /// <summary>Locks the pointer for mouse controls; Esc opens settings in either scene.</summary>
     public class CursorLock : MonoBehaviour
     {
         public bool lockOnStart = true;
@@ -12,7 +12,8 @@ namespace Driftlight
         void Start()
         {
             var input = ShipController.Player ? ShipController.Player.GetComponent<ShipPlayerInput>() : null;
-            if (lockOnStart && !(input && input.keyboardSteeringOnly)) SetLocked(true);
+            bool keyboardOnly = input ? input.keyboardSteeringOnly : PlayerFootController.Player && PlayerPrefs.GetInt(ShipPlayerInput.KeyboardModeKey, 0) == 1;
+            SetLocked(lockOnStart && !keyboardOnly);
         }
 
         void Update()
@@ -27,7 +28,8 @@ namespace Driftlight
             }
             if (FlightSettings.Instance && FlightSettings.Instance.BlocksInput) return;
             var input = ShipController.Player ? ShipController.Player.GetComponent<ShipPlayerInput>() : null;
-            if (input && input.keyboardSteeringOnly) return;
+            bool keyboardOnly = input ? input.keyboardSteeringOnly : PlayerFootController.Player && PlayerPrefs.GetInt(ShipPlayerInput.KeyboardModeKey, 0) == 1;
+            if (keyboardOnly) return;
             if (EventSystem.current && EventSystem.current.IsPointerOverGameObject()) return;
             if (mouse != null && mouse.leftButton.wasPressedThisFrame && Cursor.lockState != CursorLockMode.Locked)
                 SetLocked(true);

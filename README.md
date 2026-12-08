@@ -143,7 +143,7 @@ Glacius, Mirage, Abyssa, Prism and Hollow, the grapple, and a full upgrade shop.
 
 | On foot | |
 |---|---|
-| Mouse | Look |
+| Mouse / arrow keys | Look (saved sensitivity and control mode also apply on Verdance) |
 | W A S D | Move |
 | Shift | Sprint |
 | Space | Jump |
@@ -157,7 +157,9 @@ The settings panel also offers keyboard-only steering: use the **arrow keys** to
 turn and hold **J** to fire, with **W/S** for thrust/brake. Mouse motion is ignored
 in this mode so accidental trackpad touches do not turn the ship. Press **M**
 to switch modes in flight. Arrow keys work in either mode, and a control reminder
-remains visible along the bottom of the screen.
+remains visible along the bottom of the screen. These settings also apply on Verdance:
+use **WASD** to walk, **arrow keys** or the trackpad to look, and **E** near the beam's
+signal fragment to collect it.
 
 ### Fighters, health and med kits
 
@@ -184,6 +186,11 @@ shield interaction, death handling and pickup pass-through distances.
 | The Drift | Verdance |
 |---|---|
 | ![The Drift: the ship, the signal relay and Verdance](docs/screenshots/Space.png) | ![Verdance at dusk, with the signal beam over the ruins](docs/screenshots/Verdance.png) |
+
+To resume directly on Verdance in a local build, launch the game executable with
+`-scene Verdance` (without `-autoplay` for manual controls). Both Unity terrain
+modules must remain enabled in `Packages/manifest.json`; the build checks for them
+so the planet's ground and collision are included.
 
 ### Scene builder
 

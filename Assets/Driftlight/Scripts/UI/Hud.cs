@@ -70,6 +70,7 @@ namespace Driftlight
         // On-foot section
         RectTransform footGroup;
         Text footControlsHint;
+        Text footSteeringHint;
         Text fragmentsText;
         Text promptText;
         PlayerFootController footPlayer;
@@ -187,6 +188,7 @@ namespace Driftlight
             fragmentsText = Label("Fragments", footGroup, new Vector2(1f, 0f), new Vector2(-60f, 50f), new Vector2(400f, 56f), 46, TextAnchor.LowerRight, Violet);
             footControlsHint = Label("Controls", footGroup, new Vector2(1f, 1f), new Vector2(-60f, -60f), new Vector2(420f, 220f), 18, TextAnchor.UpperRight, new Color(1f, 1f, 1f, 0.8f));
             footControlsHint.text = footControlsText;
+            footSteeringHint = Label("Planet Controls", footGroup, new Vector2(0.5f, 0f), new Vector2(0f, 22f), new Vector2(1100f, 28f), 18, TextAnchor.MiddleCenter, Accent);
             footGroup.gameObject.SetActive(false);
         }
 
@@ -195,6 +197,13 @@ namespace Driftlight
             bool show = footPlayer != null && ship == null;
             if (footGroup.gameObject.activeSelf != show) footGroup.gameObject.SetActive(show);
             if (!show) return;
+            bool keyboardOnly = PlayerPrefs.GetInt(ShipPlayerInput.KeyboardModeKey, 0) == 1;
+            footSteeringHint.text = keyboardOnly
+                ? "WASD move   ARROWS look   E collect   SHIFT sprint   SPACE jump   ESC settings"
+                : "WASD move   TRACKPAD / ARROWS look   E collect   SHIFT sprint   ESC settings";
+            footControlsHint.text = keyboardOnly
+                ? "ARROWS  look\nW A S D  move\nSHIFT  sprint\nSPACE  jump\nE  interact\nM  trackpad / mouse mode\nESC  settings / pause"
+                : footControlsText;
             fragmentsText.text = $"{GameState.FragmentsFound} / {GameState.TotalFragments}";
             footControlsHint.color = new Color(1f, 1f, 1f, Mathf.Clamp01(hintTimer / 2f) * 0.8f);
             hintTimer -= Time.deltaTime;

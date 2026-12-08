@@ -12,7 +12,7 @@ namespace Driftlight
         public bool IsOpen { get; private set; }
         GameObject panel;
         Slider sensitivity;
-        Text sensitivityValue, modeLabel;
+        Text sensitivityValue, modeLabel, controlsHelp;
         Font font;
         float previousTimeScale;
         CursorLockMode previousCursorMode;
@@ -51,7 +51,7 @@ namespace Driftlight
             dimmer.rectTransform.anchorMax = Vector2.one;
             panel = dimmer.gameObject;
             var card = Image(panel.transform, "Settings Card", Vector2.zero, new Vector2(720f, 520f), new Color(0.035f, 0.065f, 0.11f, 1f));
-            Label(card.transform, "FLIGHT SETTINGS", new Vector2(0f, 202f), new Vector2(640f, 50f), 32, Hud.Accent);
+            Label(card.transform, "CONTROL SETTINGS", new Vector2(0f, 202f), new Vector2(640f, 50f), 32, Hud.Accent);
             Label(card.transform, "Adjust your controls. The game is paused.", new Vector2(0f, 156f), new Vector2(640f, 30f), 20, Color.white);
             sensitivityValue = Label(card.transform, "", new Vector2(0f, 95f), new Vector2(640f, 40f), 24, Hud.Accent);
 
@@ -73,7 +73,7 @@ namespace Driftlight
             Label(card.transform, "0.25x   precise                                     4.00x   faster turns", new Vector2(0f, 8f), new Vector2(640f, 28f), 18, Color.white);
             var mode = Button(card.transform, "", new Vector2(0f, -64f), new Vector2(570f, 48f), ToggleMode);
             modeLabel = mode.GetComponentInChildren<Text>();
-            Label(card.transform, "Arrow keys also steer. Hold J to fire without clicking.\nM switches steering mode during flight.", new Vector2(0f, -125f), new Vector2(650f, 56f), 20, Color.white);
+            controlsHelp = Label(card.transform, "Arrow keys also steer. Hold J to fire without clicking.\nM switches steering mode during flight.", new Vector2(0f, -125f), new Vector2(650f, 56f), 20, Color.white);
             Button(card.transform, "RESET", new Vector2(-152f, -204f), new Vector2(230f, 48f), ResetSettings);
             Button(card.transform, "RESUME", new Vector2(152f, -204f), new Vector2(230f, 48f), Toggle);
             panel.SetActive(false);
@@ -98,7 +98,8 @@ namespace Driftlight
                 panel.SetActive(false);
                 Time.timeScale = previousTimeScale;
                 PlayerPrefs.Save();
-                CursorLock.SetLocked(Input ? !Input.keyboardSteeringOnly : previousCursorMode == CursorLockMode.Locked);
+                bool keyboardOnly = Input ? Input.keyboardSteeringOnly : PlayerPrefs.GetInt(ShipPlayerInput.KeyboardModeKey, 0) == 1;
+                CursorLock.SetLocked(PlayerFootController.Player || Input ? !keyboardOnly : previousCursorMode == CursorLockMode.Locked);
                 EventSystem.current?.SetSelectedGameObject(null);
             }
         }
@@ -128,6 +129,9 @@ namespace Driftlight
 
         void Refresh()
         {
+            controlsHelp.text = PlayerFootController.Player && !Input
+                ? "WASD move. Arrow keys or trackpad look. E collect.\nM switches control mode. Shift sprint. Space jump."
+                : "Arrow keys also steer. Hold J to fire without clicking.\nM switches steering mode during flight.";
             float value = Input ? Input.SensitivityMultiplier : PlayerPrefs.GetFloat(ShipPlayerInput.SensitivityKey, 1f);
             sensitivity.SetValueWithoutNotify(value);
             sensitivityValue.text = $"TRACKPAD / MOUSE SENSITIVITY   {value:0.00}x";
