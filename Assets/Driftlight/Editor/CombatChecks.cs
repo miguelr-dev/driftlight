@@ -126,6 +126,65 @@ namespace Driftlight.EditorTools
             }
         }
 
+        public static void RunFighterPilots()
+        {
+            var pilots = new FighterPilot[3];
+            var positions = new Vector3[3];
+            var velocities = new Vector3[3];
+            var firingFrames = new int[3];
+            var closest = new float[] { 230f, 230f, 230f };
+            var maneuvers = new System.Collections.Generic.HashSet<FighterPilot.Maneuver>[3];
+            int differentDecisions = 0, spreadFrames = 0;
+            for (int i = 0; i < 3; i++)
+            {
+                pilots[i] = new FighterPilot(1729 + i, (FighterPilot.Style)i);
+                positions[i] = Vector3.forward * 230f; // identical spawn: behavior must create the differences
+                maneuvers[i] = new System.Collections.Generic.HashSet<FighterPilot.Maneuver>();
+            }
+            const float dt = 1f / 60f;
+            for (int frame = 0; frame < 60 * 90; frame++)
+            {
+                for (int i = 0; i < 3; i++)
+                {
+                    if (frame % 240 == 120) pilots[i].ReactToHit();
+                    pilots[i].Tick(dt, positions[i], velocities[i].sqrMagnitude > 0.01f ? velocities[i].normalized : Vector3.back,
+                        Vector3.zero, Vector3.zero, 42f, 75f, 34f, 0.8f);
+                    maneuvers[i].Add(pilots[i].Current);
+                    velocities[i] = Vector3.MoveTowards(velocities[i], pilots[i].DesiredVelocity, 36f * dt);
+                    positions[i] += velocities[i] * dt;
+                    float distance = positions[i].magnitude;
+                    Check(!float.IsNaN(distance) && distance < 400f, "Pilots stay finite and return to combat range");
+                    closest[i] = Mathf.Min(closest[i], distance);
+                    if (pilots[i].WantsToFire) firingFrames[i]++;
+                    Check(!pilots[i].IsDisengaging || !pilots[i].WantsToFire, "Evasive pilots stop firing");
+                }
+                if (pilots[0].Current != pilots[1].Current || pilots[1].Current != pilots[2].Current) differentDecisions++;
+                if (Vector3.Distance(positions[0], positions[1]) > 30f && Vector3.Distance(positions[1], positions[2]) > 30f) spreadFrames++;
+            }
+            for (int i = 0; i < 3; i++)
+            {
+                Check(closest[i] < 100f, "Every personality closes to fighting distance");
+                Check(maneuvers[i].Count >= 3, "Pilots change tactics rather than repeat one path");
+                Check(firingFrames[i] > 300 && firingFrames[i] < 3500, "All pilots attack with recovery gaps");
+            }
+            Check(differentDecisions > 2700 && spreadFrames > 2700, "Pilots make independent choices and fly distinct routes");
+
+            var hurt = new FighterPilot(22, FighterPilot.Style.Pursuer);
+            hurt.ReactToHit();
+            hurt.Tick(dt, Vector3.forward * 120f, Vector3.back, Vector3.zero, Vector3.zero, 42f, 75f, 34f, 0.2f);
+            Check(hurt.Current == FighterPilot.Maneuver.Evade, "A hit provokes an evasive maneuver");
+            for (int frame = 0; frame < 120; frame++)
+            {
+                hurt.ReactToHit();
+                hurt.Tick(dt, Vector3.forward * 120f, Vector3.back, Vector3.zero, Vector3.zero, 42f, 75f, 34f, 0.2f);
+            }
+            Check(!hurt.IsDisengaging, "Repeated hits cannot keep a pilot permanently evading");
+            var beforePause = hurt.DesiredVelocity;
+            hurt.Tick(0f, Vector3.zero, Vector3.forward, Vector3.one, Vector3.one, 42f, 75f, 34f, 1f);
+            Check(hurt.DesiredVelocity == beforePause, "Pausing does not advance pilot decisions");
+            Debug.Log($"[DRIFTLIGHT] Independent fighter checks passed: decisions differ on {differentDecisions}/5400 frames; separated routes on {spreadFrames}/5400 frames.");
+        }
+
         static void Check(bool condition, string message)
         {
             if (!condition) throw new Exception("Combat check failed: " + message);

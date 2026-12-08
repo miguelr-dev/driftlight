@@ -161,6 +161,15 @@ remains visible along the bottom of the screen. These settings also apply on Ver
 use **WASD** to walk, **arrow keys** or the trackpad to look, and **E** near the beam's
 signal fragment to collect it.
 
+### Independent fighter pilots
+
+Enemy waves mix pursuers, flankers and skirmishers. Each pilot chooses its own
+3D approach lane, maneuver duration, speed and firing bursts. Fighters dodge when
+hit, stop shooting during evasive moves, and return for another pass. Their aim
+estimates vary, and damaged pilots leave longer gaps between bursts.
+
+Validate the pilots with `-executeMethod Driftlight.EditorTools.CombatChecks.RunFighterPilots`.
+
 ### Fighters, health and med kits
 
 Hostile ships now have swept wings, twin cannons and visible cockpits. They fly toward
