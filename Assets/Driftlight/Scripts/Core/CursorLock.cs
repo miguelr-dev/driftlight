@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.EventSystems;
 
 namespace Driftlight
 {
@@ -10,7 +11,8 @@ namespace Driftlight
 
         void Start()
         {
-            if (lockOnStart) SetLocked(true);
+            var input = ShipController.Player ? ShipController.Player.GetComponent<ShipPlayerInput>() : null;
+            if (lockOnStart && !(input && input.keyboardSteeringOnly)) SetLocked(true);
         }
 
         void Update()
@@ -18,8 +20,16 @@ namespace Driftlight
             var keyboard = Keyboard.current;
             var mouse = Mouse.current;
             if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
-                SetLocked(false);
-            else if (mouse != null && mouse.leftButton.wasPressedThisFrame && Cursor.lockState != CursorLockMode.Locked)
+            {
+                if (FlightSettings.Instance) FlightSettings.Instance.Toggle();
+                else SetLocked(false);
+                return;
+            }
+            if (FlightSettings.Instance && FlightSettings.Instance.BlocksInput) return;
+            var input = ShipController.Player ? ShipController.Player.GetComponent<ShipPlayerInput>() : null;
+            if (input && input.keyboardSteeringOnly) return;
+            if (EventSystem.current && EventSystem.current.IsPointerOverGameObject()) return;
+            if (mouse != null && mouse.leftButton.wasPressedThisFrame && Cursor.lockState != CursorLockMode.Locked)
                 SetLocked(true);
         }
 

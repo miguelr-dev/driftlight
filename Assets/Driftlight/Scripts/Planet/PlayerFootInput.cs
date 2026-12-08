@@ -20,7 +20,13 @@ namespace Driftlight
         {
             var keyboard = Keyboard.current;
             var mouse = Mouse.current;
-            if (keyboard == null) return;
+            if (keyboard == null || (FlightSettings.Instance && FlightSettings.Instance.BlocksInput))
+            {
+                player.move = Vector2.zero;
+                player.lookDelta = Vector2.zero;
+                player.sprint = player.jump = player.interactPressed = false;
+                return;
+            }
 
             bool locked = Cursor.lockState == CursorLockMode.Locked;
             Vector2 delta = locked && mouse != null ? mouse.delta.ReadValue() * mouseSensitivity : Vector2.zero;

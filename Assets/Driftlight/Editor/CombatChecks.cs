@@ -43,6 +43,53 @@ namespace Driftlight.EditorTools
             finally { Object.DestroyImmediate(go); }
         }
 
+        public static void RunSettings()
+        {
+            bool hadSensitivity = PlayerPrefs.HasKey(ShipPlayerInput.SensitivityKey);
+            bool hadMode = PlayerPrefs.HasKey(ShipPlayerInput.KeyboardModeKey);
+            float originalSensitivity = PlayerPrefs.GetFloat(ShipPlayerInput.SensitivityKey, 1f);
+            int originalMode = PlayerPrefs.GetInt(ShipPlayerInput.KeyboardModeKey, 0);
+            float originalTimeScale = Time.timeScale;
+            var originalCursor = Cursor.lockState;
+            bool originalVisible = Cursor.visible;
+            var go = new GameObject("Settings validation (temporary)");
+            try
+            {
+                var settings = go.AddComponent<FlightSettings>();
+                // Editor-mode components do not automatically run Awake.
+                if (FlightSettings.Instance != settings) go.SendMessage("Awake");
+                settings.Toggle();
+                Check(settings.IsOpen && Time.timeScale == 0f, "Opening settings pauses gameplay");
+                var slider = go.GetComponentInChildren<UnityEngine.UI.Slider>(true);
+                Check(slider && slider.minValue == 0.25f && slider.maxValue == 4f, "Sensitivity range is 0.25x to 4x");
+                slider.value = 2f;
+                Check(PlayerPrefs.GetFloat(ShipPlayerInput.SensitivityKey) == 2f, "Slider updates saved sensitivity");
+                slider.value = 99f;
+                Check(PlayerPrefs.GetFloat(ShipPlayerInput.SensitivityKey) == 4f, "Slider clamps excessive sensitivity");
+                settings.Toggle();
+                Check(!settings.IsOpen && Time.timeScale == originalTimeScale, "Resuming restores gameplay speed");
+                settings.Toggle();
+                Check(slider.value == 4f, "Reopening settings preserves sensitivity");
+                foreach (var button in go.GetComponentsInChildren<UnityEngine.UI.Button>(true))
+                    if (button.name == "RESET") button.onClick.Invoke();
+                Check(slider.value == 1f && PlayerPrefs.GetInt(ShipPlayerInput.KeyboardModeKey) == 0,
+                    "Reset restores 1x sensitivity and mouse steering");
+                Debug.Log("[DRIFTLIGHT] Settings slider, persistence, reset and pause checks passed.");
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+                Time.timeScale = originalTimeScale;
+                Cursor.lockState = originalCursor;
+                Cursor.visible = originalVisible;
+                if (hadSensitivity) PlayerPrefs.SetFloat(ShipPlayerInput.SensitivityKey, originalSensitivity);
+                else PlayerPrefs.DeleteKey(ShipPlayerInput.SensitivityKey);
+                if (hadMode) PlayerPrefs.SetInt(ShipPlayerInput.KeyboardModeKey, originalMode);
+                else PlayerPrefs.DeleteKey(ShipPlayerInput.KeyboardModeKey);
+                PlayerPrefs.Save();
+            }
+        }
+
         static void Check(bool condition, string message)
         {
             if (!condition) throw new Exception("Combat check failed: " + message);

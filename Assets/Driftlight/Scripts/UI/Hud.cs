@@ -21,10 +21,10 @@ namespace Driftlight
 
         [TextArea(3, 12)]
         public string controlsText =
-            "MOUSE  steer\nLEFT CLICK  fire\nW / S  thrust / brake\nA / D  strafe\nQ / E  roll\nSPACE / CTRL  up / down\nSHIFT  boost\nHOLD F  warp (when unlocked)\nESC  free the mouse";
+            "MOUSE  steer\nLEFT CLICK  fire\nW / S  thrust / brake\nA / D  strafe\nQ / E  roll\nSPACE / CTRL  up / down\nSHIFT  boost\nHOLD F  warp (when unlocked)\nESC  settings / pause";
         [TextArea(3, 12)]
         public string footControlsText =
-            "MOUSE  look\nW A S D  move\nSHIFT  sprint\nSPACE  jump\nE  interact\nESC  free the mouse";
+            "MOUSE  look\nW A S D  move\nSHIFT  sprint\nSPACE  jump\nE  interact\nESC  settings / pause";
         public float controlsHintSeconds = 14f;
 
         Font font;
@@ -36,6 +36,7 @@ namespace Driftlight
         Text speedText;
         Image boostFill;
         Text controlsHint;
+        Text steeringHint;
         float hintTimer;
 
         ShipController ship;
@@ -109,6 +110,7 @@ namespace Driftlight
             BuildWarpHud();
             BuildFootHud();
             BuildLorePanel();
+            gameObject.AddComponent<FlightSettings>();
             hintTimer = controlsHintSeconds;
         }
 
@@ -470,6 +472,7 @@ namespace Driftlight
             // Top-right: controls reminder that fades out.
             controlsHint = Label("Controls", flightGroup, new Vector2(1f, 1f), new Vector2(-60f, -60f), new Vector2(420f, 260f), 18, TextAnchor.UpperRight, new Color(1f, 1f, 1f, 0.8f));
             controlsHint.text = controlsText;
+            steeringHint = Label("Steering Mode", flightGroup, new Vector2(0.5f, 0f), new Vector2(0f, 22f), new Vector2(1000f, 28f), 18, TextAnchor.MiddleCenter, Accent);
         }
 
         void UpdateFlightHud()
@@ -478,6 +481,13 @@ namespace Driftlight
             if (flightGroup.gameObject.activeSelf != show) flightGroup.gameObject.SetActive(show);
             if (!show) return;
 
+            bool keyboardMode = shipInput && shipInput.keyboardSteeringOnly;
+            steeringHint.text = keyboardMode
+                ? "ARROWS steer   J fire   W/S thrust/brake   SHIFT boost   M mouse mode   ESC settings"
+                : "MOUSE / ARROWS steer   J / LEFT CLICK fire   M keyboard mode   ESC settings";
+            controlsHint.text = keyboardMode
+                ? "ARROWS  steer\nJ  fire (hold)\nW / S  thrust / brake\nA / D  strafe\nQ / E  roll\nSPACE / CTRL  up / down\nSHIFT  boost\nHOLD F  warp (when unlocked)\nM  switch to mouse steering"
+                : controlsText;
             Vector2 stick = shipInput ? shipInput.Stick : ship.steer;
             aimCursor.anchoredPosition = stick * 150f;
             SetBar(boostFill, ship.BoostEnergy);

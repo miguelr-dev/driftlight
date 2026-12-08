@@ -129,7 +129,10 @@ Glacius, Mirage, Abyssa, Prism and Hollow, the grapple, and a full upgrade shop.
 
 | Ship | |
 |---|---|
-| Mouse | Steer (the small diamond shows how hard you're turning) |
+| Arrow keys | Steer without using the trackpad |
+| J (hold) | Fire blasters without clicking |
+| M | Switch between keyboard and mouse steering |
+| Mouse | Steer in mouse mode (the small diamond shows how hard you're turning) |
 | Left click | Fire blasters |
 | W / S | Thrust / brake |
 | A / D | Strafe |
@@ -145,6 +148,16 @@ Glacius, Mirage, Abyssa, Prism and Hollow, the grapple, and a full upgrade shop.
 | Shift | Sprint |
 | Space | Jump |
 | E | Interact (recover signal fragments) |
+
+Click **SETTINGS** or press **Esc** to pause and adjust trackpad/mouse sensitivity
+from **0.25x to 4x**. Try **2x** for smaller trackpad movements. Settings are saved
+across respawns and restarts. **Reset** restores the original 1x mouse steering.
+
+The settings panel also offers keyboard-only steering: use the **arrow keys** to
+turn and hold **J** to fire, with **W/S** for thrust/brake. Mouse motion is ignored
+in this mode so accidental trackpad touches do not turn the ship. Press **M**
+to switch modes in flight. Arrow keys work in either mode, and a control reminder
+remains visible along the bottom of the screen.
 
 ### Fighters, health and med kits
 
