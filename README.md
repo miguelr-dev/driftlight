@@ -24,14 +24,14 @@ We all work across the whole stack: the "backend" (gameplay code, AI, upgrade an
 
 **Genre:** single-player 3D action exploration (space combat + on-foot exploration), with a mystery story.
 
-### The run (about 10 minutes)
+### Target pacing for a first run
 
 | # | Stop | What happens | Time |
 |---|---|---|---|
-| 1 | **The Drift** | Space fight at the derelict signal relay, then warp | ~2 min |
-| 2 | **Verdance** | Glowing jungle at dusk. Learn the **scanner**, follow the beam, recover signal fragment 1 | ~3 min |
-| 3 | **Cinder** | Forge platforms above a lava field. Use the **jetpack** to cross the lava to fragment 2 | ~3 min |
-| 4 | **The Source** | Short boss fight, fragment 3 and the story reveal | ~2 min |
+| 1 | **The Drift** | Defeat two fighter waves and the relay captain, then warp | ~2 min |
+| 2 | **Verdance** | Glowing jungle at dusk. Tune three chimes, then recover signal fragment 1 | ~3 min |
+| 3 | **Cinder** | Time jetpack jumps across 14 platforms and four lava vents to reach fragment 2 | ~3 min |
+| 4 | **The Source** | Break the Warden’s seals, evade its pulse and recover the last fragment | ~2 min |
 
 Between planets you **pick 1 of 3 upgrades** (shields, fire rate or boost), paid for with the salvage you collected.
 
@@ -106,19 +106,33 @@ Glacius, Mirage, Abyssa, Prism and Hollow, the grapple, and a full upgrade shop.
 
 ## Playing through the campaign
 
-1. Choose **Begin flight** or press **Enter**. Defeat both waves and hold **F** until the warp bar fills.
-2. Follow the violet beam on Verdance. **R** shows direction and distance. Press **E** near the shard. Logs stay open until you press **Enter** or click through.
-3. At each shipyard, choose **1** for shields, **2** for blasters, or **3** for boost. Each upgrade costs 40 salvage and applies at the Source. Press **F** to skip. You can stack the same upgrade twice.
-4. On Cinder, follow the cyan arrows. Sprint with **Shift + W**, then hold **Space** just before the rim. Release Space to land and refill. Missing a jump returns you to the last platform. Use **E** at the final shard.
-5. Defeat the Warden at the Source. It speeds up at half health. If you lose your ship here, you keep your upgrades and retry this fight. Read the last log and choose **Leave the system**. The credits offer **Play again** or **Quit**.
+Choose an airframe with **S**, paint with **P**, and difficulty with **D**. Press **Enter** for a new flight or **C** to continue. The Courier is balanced, the Kestrel turns faster with less hull, and the Atlas trades speed for armor. Explorer widens aim assist and reduces damage. Veteran narrows aim assist and increases damage. **V** toggles the music.
 
-Checkpoints last for the current run. Starting over clears fragments, salvage and upgrades while keeping control settings.
+1. **The Drift.** Clear two waves and the gold relay captain. Fast violet fighters circle wide. The armored gold ship in wave two is slower but fires faster. Hold **F** to warp once the relay is clear.
+2. **Verdance.** Follow the scanner to each blue chime. Press **E** to listen and repeat the displayed pattern with **1**, **2** and **3**. Press **E** again for another demonstration. Once all three are tuned, follow the violet beam. Collect with **E**.
+3. **Shipyards.** After each planet, press **Enter** to finish reading the log. Choose **1** for shields, **2** for blasters, or **3** for boost. Each upgrade costs 40 salvage and applies at the Source. Stack the same upgrade twice or press **F** to skip.
+4. **Cinder.** Follow the arrows. At a vent, wait for blue. Sprint with **Shift + W**, then hold **Space** just before the rim. Release to land and refill. Use **E** at the last shard.
+5. **The Source.** Break the orbiting seals, aim at the core, and watch for a second set of seals in overdrive. When the red pulse appears, move at least 18 metres before it closes. Read the last log and leave the system for your score.
+
+**Optional route.** Scan with **R** and follow the changing distance to hidden gold echoes. Walk into each to recover it. Each planet holds two. Echoes earn salvage and improve your final rank. The results screen also shows time, accuracy, defeated enemies and retries.
+
+### Checkpoints
+
+One local save tracks the last cleared wave, chime, landing or level entrance, along with your frame, difficulty, upgrades and score. **Esc → Hangar** keeps that checkpoint. Continue restores it after closing the game. Choosing New Flight twice replaces a previous run. Finishing the story clears it. Play Again reuses your ship and difficulty with a fresh score.
 
 ### Campaign checks
 
-Run the built executable with `-batchmode -nographics -verifyCampaign -logFile campaign.log`. The pilot uses normal movement, damage and collection, then checks that replay resets the run. Use `-verifyRecovery` instead to simulate a missed jump and a lost ship and test both checkpoints. Look for `[DEMO] PASS: replay reset` and process exit code 0. The separate `-autoplay` recording mode keeps the ship alive.
+Run the built executable with `-batchmode -nographics -verifyCampaign -logFile campaign.log`. Look for `[DEMO] PASS: replay reset` and exit code 0. Verification uses a fixed simulation step and normal damage. The pilot steers and fires automatically. These checks do not measure manual control feel.
 
-For manual testing, use `-scene Verdance`, `-scene Cinder` or `-scene Source` to start at a particular stop without upgrades. Rebuild the last two scenes with `Driftlight.EditorTools.DriftlightBuilder.BuildFinalLevels` only when changing their generator.
+| Alternative flag | Coverage |
+|---|---|
+| `-verifyAim` | Use the player crosshair instead of supplying the pilot’s own aim point |
+| `-verifyRecovery` | Miss a landing and lose the ship during the boss fight |
+| `-verifyEchoes` | Detour for all four optional echoes |
+| `-verifyExplorer` and `-verifyVeteran` | Fly the Atlas and Kestrel with different difficulty, paint and upgrades |
+| `-verifySave`, then `-verifyResume` | Quit at platform index 5 and restore that run in a new process using a separate test save |
+
+To start a manual test use `-scene Verdance`, `-scene Cinder` or `-scene Source`. These launches leave the normal checkpoint alone. To record a highlight edit run the graphical player with `-reel <empty-folder>`. It writes a 30 fps JPEG sequence and the 24 kHz mono score in floating-point PCM. Regular `-autoplay` protects the ship for recordings. Use verification for gameplay checks.
 
 ---
 
@@ -130,7 +144,7 @@ For manual testing, use `-scene Verdance`, `-scene Cinder` or `-scene Source` to
    git clone https://github.com/miguelr-dev/driftlight.git
    ```
 3. In Unity Hub choose **Add → Add project from disk** and pick the `driftlight` folder.
-4. Open `Assets/Scenes/Space.unity` and press **Play**. Choose **Begin flight** in the Game view. **Esc** opens settings.
+4. Open `Assets/Scenes/Space.unity` and press **Play**. Choose **New flight** in the Game view. **Esc** opens settings.
 
 ### Controls
 
@@ -155,7 +169,8 @@ For manual testing, use `-scene Verdance`, `-scene Cinder` or `-scene Source` to
 | Shift | Sprint |
 | Space | Jump, hold for jetpack on Cinder |
 | R | Scan for the next landing or fragment |
-| E | Interact (recover signal fragments) |
+| E | Listen to a chime or recover a fragment |
+| 1, 2, 3 | Repeat a chime pattern |
 
 Click **SETTINGS** or press **Esc** to pause and adjust trackpad/mouse sensitivity
 from **0.25x to 4x**. Try **2x** for smaller trackpad movements. Settings are saved
@@ -214,7 +229,7 @@ so the planet's ground and collision are included.
 
 ### Scene builder
 
-The scenes, materials, textures and meshes in `Assets/Driftlight/Generated` and `Assets/Scenes` are generated from code by the **DRIFTLIGHT** menu in Unity (`Assets/Driftlight/Editor/DriftlightBuilder*.cs`): procedural skyboxes, planet textures, asteroids and the relay station. **Rebuilding a scene overwrites it**, so once someone starts hand-editing a scene, stop rebuilding that one.
+Use `Driftlight.EditorTools.DriftlightBuilder.BuildFinalLevels` to regenerate Cinder and the Source. The scenes, materials, textures and meshes in `Assets/Driftlight/Generated` and `Assets/Scenes` are generated from code by the **DRIFTLIGHT** menu in Unity (`Assets/Driftlight/Editor/DriftlightBuilder*.cs`): procedural skyboxes, planet textures, asteroids and the relay station. **Rebuilding a scene overwrites it**, so once someone starts hand-editing a scene, stop rebuilding that one.
 
 ## How we work
 

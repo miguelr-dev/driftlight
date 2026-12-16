@@ -48,18 +48,18 @@ namespace Driftlight.EditorTools
             Part("Molten sea", PrimitiveType.Plane, world, new Vector3(0, -1.25f, 80), Vector3.zero, Vector3.one * 140, MaterialAsset("Lava", "Driftlight/Caldera"));
 
             var random = new System.Random(881);
-            for (int i = 0; i < 105; i++)
+            for (int i = 0; i < 155; i++)
             {
                 float x = (i % 2 == 0 ? 1 : -1) * random.Next(26, 128);
                 float height = Mathf.Abs(x) * (0.12f + 0.65f * (float)random.NextDouble());
-                var p = new Vector3(x, -4, random.Next(-110, 310));
+                var p = new Vector3(x, -4, random.Next(-90, 395));
                 var tower = Part("Smelter", Cube, world, p, new Vector3(0, random.Next(90), 0),
                     new Vector3(random.Next(6, 18), height * 2, random.Next(6, 18)), rock);
                 if (i % 3 == 0)
                     Part("Vent", Cube, tower.transform, Vector3.up * 0.43f, Vector3.zero, new Vector3(1.02f, 0.016f, 1.02f), ember);
             }
 
-            float[] offsets = { 0, 0, 7, 4, -5, -8, 0, 0 };
+            float[] offsets = { 0, 0, 7, 4, -5, -8, 0, 0, -7, -2, 8, 4, -3, 0 };
             var pads = new Transform[offsets.Length];
             for (int i = 0; i < pads.Length; i++)
             {
@@ -85,6 +85,17 @@ namespace Driftlight.EditorTools
             }
             var end = pads[pads.Length-1].position;
             BuildFragment(world, end);
+            // Forge arches echo the Warden's radial silhouette at the final landing.
+            for (int i = 0; i < pads.Length; i++)
+            {
+                if (i % 3 != 2 && i != pads.Length - 1) continue;
+                for (int j = -5; j <= 5; j++)
+                {
+                    var turn = Quaternion.Euler(0,0,j*15f);
+                    Part("Forge arch", Cube, pads[i], turn*Vector3.up*9f, turn.eulerAngles, new Vector3(2.18f,1.05f,1.6f), metal);
+                    Part("Arch filament", Cube, pads[i], turn*Vector3.up*8.5f, turn.eulerAngles, new Vector3(1.9f,.14f,1.72f), ember);
+                }
+            }
             var fragment = Object.FindAnyObjectByType<SignalFragment>();
             fragment.fragmentTitle = "SIGNAL FRAGMENT 2 / 3";
             fragment.loreText = "Forge log, final entry. The Warden is awake. We built it to keep us safe, and now it turns its guns on the sky, as if it could shoot down a song. The others are already walking into the light. I can hear it too. I have put my little one in the last courier and set it to drift, far from here, where the song cannot reach. Forgive me. Someone has to remember us from the outside.";

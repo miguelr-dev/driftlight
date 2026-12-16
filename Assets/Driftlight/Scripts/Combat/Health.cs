@@ -21,6 +21,7 @@ namespace Driftlight
         [Tooltip("Hull never drops below this. The demo autopilot uses it so recordings never end early.")]
         public float minHull = 0f;
 
+        public bool Protected { get; set; }
         public float Hull { get; private set; }
         public float Shield { get; private set; }
         public bool IsDead { get; private set; }
@@ -47,7 +48,10 @@ namespace Driftlight
 
         public void TakeDamage(float amount, Vector3 point)
         {
-            if (IsDead || amount <= 0f) return;
+            if (Protected || IsDead || amount <= 0f) return;
+            if (team == Team.Player && Application.isPlaying)
+                amount *= GameState.Current.mode == GameState.Mode.Explorer ? .55f :
+                    GameState.Current.mode == GameState.Mode.Veteran ? 1.4f : 1f;
             LastDamageTime = Time.time;
 
             float absorbed = Mathf.Min(Shield, amount);

@@ -21,6 +21,7 @@ namespace Driftlight
         public Renderer[] hideWhenCollected;
         public GameObject collectEffect;
 
+        public SurfaceGuide Guide { get; set; }
         public bool Collected { get; private set; }
 
         float baseLightIntensity;
@@ -42,7 +43,7 @@ namespace Driftlight
             }
             if (glowLight) glowLight.intensity = baseLightIntensity * (Collected ? 0.2f : 0.8f + 0.2f * Mathf.Sin(t * 3f));
 
-            if (Collected) return;
+            if (Collected || Campaign.Blocked || !Guide || !Guide.Unlocked) return;
             var player = PlayerFootController.Player;
             if (!player) return;
 
@@ -53,7 +54,7 @@ namespace Driftlight
 
         public void Collect()
         {
-            if (Collected) return;
+            if (Collected || Campaign.Blocked || !Guide || !Guide.Unlocked) return;
             Collected = true;
             GameState.AddFragment();
 

@@ -71,6 +71,7 @@ namespace Driftlight
         RectTransform footGroup;
         Text footControlsHint;
         Text footSteeringHint, guide;
+        Image promptBack, objectiveBack;
         public void Guide(string message) => guide.text = message;
         Text fragmentsText;
         Text promptText;
@@ -133,6 +134,8 @@ namespace Driftlight
         public void SetPrompt(string text)
         {
             promptText.text = text ?? "";
+            promptBack.enabled = !string.IsNullOrEmpty(text);
+            if (promptBack.enabled) promptBack.rectTransform.sizeDelta = new Vector2(Mathf.Min(980, promptText.preferredWidth + 64), 62);
         }
 
         // ------------------------------------------------------------------ warp
@@ -168,10 +171,14 @@ namespace Driftlight
         void BuildFootHud()
         {
             footGroup = Group("On Foot");
-            guide = Label("Scanner", footGroup, Vector2.zero, new Vector2(60f, 78f), new Vector2(660f, 82f), 24, TextAnchor.LowerLeft, Accent);
+            Box("Surface readouts", footGroup, Vector2.zero, Vector2.zero, new Vector2(0, 145), new Color(.01f,.024f,.055f,.72f))
+                .rectTransform.anchorMax = Vector2.right;
+            guide = Label("Scanner", footGroup, Vector2.zero, new Vector2(60f, 65f), new Vector2(920f, 80f), 24, TextAnchor.LowerLeft, Accent);
+            promptBack = Box("Prompt contrast", footGroup, new Vector2(.5f,.5f), new Vector2(0,-70), new Vector2(900,62), new Color(.015f,.034f,.072f,.9f));
+            promptBack.enabled = false;
             Box("Dot", footGroup, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(5f, 5f), new Color(1f, 1f, 1f, 0.85f));
             promptText = Label("Prompt", footGroup, new Vector2(0.5f, 0.5f), new Vector2(0f, -70f), new Vector2(900f, 40f), 26, TextAnchor.MiddleCenter, Accent);
-            Label("Fragments Label", footGroup, new Vector2(1f, 0f), new Vector2(-60f, 100f), new Vector2(400f, 24f), 18, TextAnchor.LowerRight, AccentDim).text = "SIGNAL FRAGMENTS";
+            Label("Fragments Label", footGroup, new Vector2(1f, 0f), new Vector2(-60f, 100f), new Vector2(400f, 24f), 18, TextAnchor.LowerRight, Accent).text = "SIGNAL FRAGMENTS";
             fragmentsText = Label("Fragments", footGroup, new Vector2(1f, 0f), new Vector2(-60f, 50f), new Vector2(400f, 56f), 46, TextAnchor.LowerRight, Violet);
             footControlsHint = Label("Controls", footGroup, new Vector2(1f, 1f), new Vector2(-60f, -60f), new Vector2(420f, 220f), 18, TextAnchor.UpperRight, new Color(1f, 1f, 1f, 0.8f));
             footControlsHint.text = footControlsText;
@@ -205,7 +212,9 @@ namespace Driftlight
         {
             bool show = !string.IsNullOrEmpty(text);
             objectiveLabel.enabled = show;
+            objectiveBack.enabled = show;
             objectiveText.text = show ? text : "";
+            if (show) objectiveBack.rectTransform.sizeDelta = new Vector2(Mathf.Clamp(objectiveText.preferredWidth + 54f, 265f, 755f), 91f);
         }
 
         /// <summary>Shows a big centred title and subtitle that fade out after <paramref name="seconds"/>.</summary>
@@ -238,7 +247,9 @@ namespace Driftlight
         void BuildMessages()
         {
             var group = Group("Messages");
-            objectiveLabel = Label("Objective Label", group, new Vector2(0f, 1f), new Vector2(60f, -56f), new Vector2(600f, 22f), 16, TextAnchor.UpperLeft, AccentDim);
+            objectiveBack = Box("Navigation", group, Vector2.up, new Vector2(36,-39), new Vector2(580,91), PanelColor);
+            objectiveBack.enabled = false;
+            objectiveLabel = Label("Objective Label", group, new Vector2(0f, 1f), new Vector2(60f, -56f), new Vector2(600f, 22f), 16, TextAnchor.UpperLeft, Accent);
             objectiveLabel.text = "OBJECTIVE";
             objectiveLabel.enabled = false;
             objectiveText = Label("Objective", group, new Vector2(0f, 1f), new Vector2(60f, -80f), new Vector2(700f, 60f), 26, TextAnchor.UpperLeft, Color.white);
@@ -376,7 +387,7 @@ namespace Driftlight
             for (int i = 0; i < enemyMarkers.Count; i++)
             {
                 var marker = enemyMarkers[i];
-                bool show = cam && i < drones.Count;
+                bool show = cam && i < drones.Count && drones[i].Targetable;
                 if (marker.gameObject.activeSelf != show) marker.gameObject.SetActive(show);
                 if (!show) continue;
 

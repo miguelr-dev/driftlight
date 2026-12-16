@@ -43,6 +43,17 @@ namespace Driftlight
 
             float dt = Time.deltaTime;
             Transform t = target.transform;
+            if (Campaign.Instance && Campaign.Instance.Current == Campaign.Page.StartRun)
+            {
+                float orbit = Time.unscaledTime * .33f;
+                Vector3 eye = t.position + Quaternion.Euler(0, -42 + Mathf.Sin(orbit) * 19, 0) * new Vector3(0, 5.1f, -13.8f);
+                Quaternion view = Quaternion.LookRotation(t.position-eye);
+                float angle = Mathf.Atan(.51f * cam.aspect * Mathf.Tan(24 * Mathf.Deg2Rad)) * Mathf.Rad2Deg;
+                transform.SetPositionAndRotation(eye, view * Quaternion.Euler(0, -angle, 0));
+                cam.fieldOfView = 48f;
+                initialised = false;
+                return;
+            }
             if (!initialised)
             {
                 smoothedRotation = t.rotation;

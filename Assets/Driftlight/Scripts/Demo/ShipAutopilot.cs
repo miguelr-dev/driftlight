@@ -13,11 +13,14 @@ namespace Driftlight
         Blaster[] blasters;
         WarpDrive warp;
         Transform relay;
+        WardenEncounter fight;
+        EnemyDrone lockOn;
         float logTimer;
 
         void Awake()
         {
             ship = GetComponent<ShipController>();
+            fight = FindAnyObjectByType<WardenEncounter>();
             blasters = GetComponentsInChildren<Blaster>();
             warp = GetComponent<WarpDrive>();
             var relayObject = GameObject.Find("Signal Relay");
@@ -32,7 +35,10 @@ namespace Driftlight
                 return;
             }
             float dt = Time.deltaTime;
-            var target = EnemyDrone.Nearest(transform.position);
+            // Finish one pass before changing targets when fighters cross paths.
+            if (!lockOn || !lockOn.Targetable || (lockOn.transform.position-transform.position).sqrMagnitude > 360*360)
+                lockOn = EnemyDrone.Nearest(transform.position);
+            var target = lockOn;
             Vector3 aim;
             float thrust = 1f;
             bool boost = false, fire = false, chargeWarp = false;
@@ -42,7 +48,8 @@ namespace Driftlight
                 float distance = Vector3.Distance(transform.position, target.transform.position);
                 float boltSpeed = blasters.Length > 0 && blasters[0].projectilePrefab ? blasters[0].projectilePrefab.speed + Mathf.Max(0f, ship.ForwardSpeed) : 300f;
                 aim = target.transform.position + (target.Velocity - ship.Velocity) * (distance / boltSpeed);
-                thrust = distance > 110f ? 1f : 0.3f;
+                if (target.IsNode || DemoMode.Test == "-verifyAim") aim = target.transform.position + target.Velocity * (distance / boltSpeed);
+                thrust = target.IsNode ? (distance > 170 ? .85f : distance < 95 ? -1f : 0f) : distance > 110f ? 1f : 0.3f;
                 boost = distance > 260f;
                 fire = distance < 240f && Vector3.Angle(transform.forward, aim - transform.position) < 8f;
             }
@@ -70,12 +77,13 @@ namespace Driftlight
             ship.roll = Mathf.Clamp(transform.right.y * 2f, -1f, 1f) * 0.6f; // keep the wings roughly level
             ship.thrust = thrust;
             ship.boost = boost;
-            ship.strafe = 0f;
+            ship.strafe = fight && fight.Warning ? 1f :
+                !fight && target && GameState.Current.mode == GameState.Mode.Veteran ? Mathf.Sin(Time.time * 1.2f) : 0f;
             ship.lift = 0f;
             foreach (var blaster in blasters)
             {
                 blaster.triggerHeld = fire;
-                blaster.aimPoint = fire ? aim : (Vector3?)null;
+                blaster.aimPoint = fire && DemoMode.Test != "-verifyAim" ? aim : (Vector3?)null;
             }
             if (warp) warp.chargeHeld = chargeWarp;
 

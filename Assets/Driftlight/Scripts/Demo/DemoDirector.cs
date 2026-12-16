@@ -31,11 +31,23 @@ namespace Driftlight
                 }
             }
             onPage = 0f;
+            if (DemoMode.Test == "-verifyResume" && scene.name == "Cinder")
+            {
+                var run = GameState.Current;
+                if (run.pad != 5 || run.fragments != 1 || run.tuned != 3 || run.ranks[0] != 1)
+                {
+                    Finish(false, "save data lost");
+                    return;
+                }
+                Debug.Log("[DEMO] Cross-process checkpoint restored");
+                transitions = 2;
+            }
             if (replay)
             {
                 bool reset = scene.name == "Space" && GameState.FragmentsFound == 0 && GameState.Salvage == 0
                     && GameState.Rank(GameState.Upgrade.Blasters) == 0 && GameState.Rank(GameState.Upgrade.Shields) == 0
                     && Time.timeScale > 0f && !Campaign.Blocked;
+                if (DemoMode.SaveTest) GameState.Complete();
                 Finish(reset, "replay reset");
                 return;
             }
@@ -53,6 +65,12 @@ namespace Driftlight
             else if (DemoMode.Verify && string.IsNullOrEmpty(DemoMode.StartScene))
             {
                 string[] route = { "Space", "Verdance", "Cinder", "Source" };
+                if (DemoMode.Test == "-verifyVeteran" && transitions > 0 && scene.name == route[transitions-1]
+                    && GameState.Current.retries > 0 && GameState.Current.retries <= 3)
+                {
+                    Debug.Log($"[DEMO] Veteran retry {GameState.Current.retries} wave={GameState.Current.wave}");
+                    transitions--;
+                }
                 if (transitions >= route.Length || scene.name != route[transitions++])
                 {
                     Finish(false, "unexpected scene or player death");
@@ -87,6 +105,11 @@ namespace Driftlight
             float step = DemoMode.Verify ? Time.captureDeltaTime : Time.unscaledDeltaTime;
             elapsed += step;
             if (elapsed > 600f || (DemoMode.Verify && Time.frameCount > 42000)) { Finish(false, "timeout"); return; }
+            if (DemoMode.Test == "-verifySave" && GameState.Current.pad == 5)
+            {
+                Finish(GameState.ReadSave()?.pad == 5, "persisted forge 5");
+                return;
+            }
             if (DemoMode.Recovery) CheckRecovery();
             if (elapsed > nextReport)
             {
@@ -101,20 +124,47 @@ namespace Driftlight
             if (!campaign) return;
             if (campaign.Current != lastPage) { lastPage = campaign.Current; onPage = 0f; }
             onPage += step;
+            if (DemoMode.Highlights && lastPage != Campaign.Page.Gameplay &&
+                onPage < (lastPage == Campaign.Page.Ending ? 4.5f : 2.4f)) return;
             if (onPage < (DemoMode.Verify ? 0.35f : lastPage == Campaign.Page.Log ? 15f : 4f)) return;
             switch (lastPage)
             {
                 case Campaign.Page.StartRun:
+                    if (DemoMode.Test == "-verifyResume")
+                    {
+                        if (GameState.ReadSave() == null) Finish(false, "missing save");
+                        else campaign.Resume();
+                        break;
+                    }
+                    if (DemoMode.Test == "-verifyExplorer" || DemoMode.Test == "-verifyVeteran")
+                    {
+                        campaign.CycleMode();
+                        campaign.CycleFrame();
+                        campaign.CyclePaint();
+                        if (DemoMode.Test == "-verifyExplorer")
+                        {
+                            campaign.CycleMode();
+                            campaign.CycleFrame();
+                            campaign.CyclePaint();
+                        }
+                    }
+                    campaign.Advance();
+                    break;
                 case Campaign.Page.Log:
                     campaign.Advance();
                     break;
                 case Campaign.Page.Outfit:
-                    if (GameState.Salvage >= GameState.UpgradeCost)
+                    if (DemoMode.Test == "-verifyExplorer") campaign.Choose(GameState.Upgrade.Boost);
+                    else if (GameState.Salvage >= GameState.UpgradeCost)
                         campaign.Choose(GameState.FragmentsFound == 1 ? GameState.Upgrade.Shields : GameState.Upgrade.Blasters);
                     else campaign.Advance();
                     break;
                 case Campaign.Page.Ending:
                     if (DemoMode.Recovery && (!testedFall || !testedDeath)) { Finish(false, "missing retry"); return; }
+                    if (DemoMode.Test == "-verifyEchoes" && GameState.Current.Finds != 4) { Finish(false, "missed echo"); return; }
+                    if (DemoMode.SaveTest && GameState.ReadSave() != null) { Finish(false, "stale checkpoint"); return; }
+                    if (string.IsNullOrEmpty(DemoMode.StartScene) && (GameState.Current.tuned != 3 || GameState.Current.pad < 13 || GameState.Current.kills < 14))
+                    { Finish(false, "incomplete campaign"); return; }
                     if (GameState.FragmentsFound != 3) { Finish(false, "incomplete fragments"); return; }
                     if (!DemoMode.Verify) { Finish(true, "ending"); return; }
                     replay = true;
@@ -141,7 +191,7 @@ namespace Driftlight
                     else Debug.Log("[DEMO] Cinder checkpoint restored");
                 }
             }
-            if (testedDeath || waitingForRespawn || !ShipController.Player || GameState.FragmentsFound != 2 || Time.timeSinceLevelLoad < 2) return;
+            if (Campaign.Cinematic || testedDeath || waitingForRespawn || !ShipController.Player || GameState.FragmentsFound != 2 || Time.timeSinceLevelLoad < 5) return;
             var ship = ShipController.Player;
             var health = ship.GetComponent<Health>();
             if (health.maxShield != 100f || ship.GetComponent<Blaster>().fireRate <= 9f)

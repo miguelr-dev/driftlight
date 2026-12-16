@@ -13,9 +13,12 @@ namespace Driftlight
     /// </summary>
     public static class DemoMode
     {
+        public static bool SaveTest => Test == "-verifySave" || Test == "-verifyResume";
+        public static string Test { get; private set; }
         public static bool Recovery { get; private set; }
         public static bool Verify { get; private set; }
         public static bool Autoplay { get; private set; }
+        public static bool Highlights { get; private set; }
         public static string CaptureFolder { get; private set; }
         /// <summary>-scene &lt;name&gt;: jump straight to a scene (e.g. Verdance) instead of the first one.</summary>
         public static string StartScene { get; private set; }
@@ -23,6 +26,8 @@ namespace Driftlight
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Init()
         {
+            Highlights = false;
+            Test = null;
             Recovery = Verify = Autoplay = false;
             CaptureFolder = null;
             StartScene = null;
@@ -31,9 +36,19 @@ namespace Driftlight
             string[] args = Environment.GetCommandLineArgs();
             for (int i = 0; i < args.Length; i++)
             {
-                if (args[i] == "-verifyCampaign") Verify = Autoplay = true;
+                if (args[i] == "-verifyCampaign" || args[i] == "-verifyAim" || args[i] == "-verifyEchoes" || args[i] == "-verifySave" || args[i] == "-verifyResume" ||
+                    args[i] == "-verifyExplorer" || args[i] == "-verifyVeteran")
+                {
+                    Test = args[i];
+                    Verify = Autoplay = true;
+                }
                 else if (args[i] == "-verifyRecovery") Recovery = Verify = Autoplay = true;
                 else if (args[i] == "-autoplay") Autoplay = true;
+                else if (args[i] == "-reel" && i + 1 < args.Length)
+                {
+                    Highlights = Verify = Autoplay = true;
+                    CaptureFolder = args[++i];
+                }
                 else if (args[i] == "-capture" && i + 1 < args.Length) CaptureFolder = args[++i];
                 else if (args[i] == "-scene" && i + 1 < args.Length) StartScene = args[++i];
             }

@@ -36,6 +36,7 @@ namespace Driftlight
             player.sprint = false;
             player.interactPressed = false;
 
+            if (Campaign.Blocked) return;
             if (time < lookAroundSeconds)
             {
                 player.lookDelta.x += Mathf.Sin(time * 0.8f) * 14f * dt; // slow pan while the title card shows
@@ -52,9 +53,26 @@ namespace Driftlight
             }
 
             if (!guide) guide = FindAnyObjectByType<SurfaceGuide>();
+            if (guide && DemoMode.Test == "-verifyEchoes")
+            {
+                var echo = guide.NearbyEcho();
+                if (echo)
+                {
+                    Vector3 toward = echo.position - transform.position;
+                    toward.y = 0;
+                    player.LookAt(echo.position, 9);
+                    if (Vector3.Angle(transform.forward, toward) < 15) player.move = Vector2.up;
+                    return;
+                }
+            }
             if (guide && guide.IsForge)
             {
                 Vector3 delta = guide.Target - transform.position;
+                if (guide.WaitAtRim && player.IsGrounded && delta.magnitude > 16f)
+                {
+                    player.LookAt(guide.Target + Vector3.up * 2, 6f);
+                    return;
+                }
                 delta.y = 0f;
                 player.LookAt(guide.Target + Vector3.up * 1.5f, 7f);
                 bool final = guide.Checkpoint == guide.landings.Length - 1;
@@ -68,7 +86,7 @@ namespace Driftlight
                 }
                 return;
             }
-            Vector3 target = fragment.transform.position;
+            Vector3 target = guide ? guide.Target : fragment.transform.position;
             Vector3 flat = target - transform.position;
             flat.y = 0f;
             float distance = flat.magnitude;
@@ -76,7 +94,7 @@ namespace Driftlight
             player.LookAt(target + Vector3.up * 2f, 3f);
             float heading = Vector3.Angle(transform.forward, flat);
 
-            if (distance > 2.8f)
+            if (distance > (guide && !guide.Unlocked ? 4f : 2.8f))
             {
                 player.move = heading < 35f ? new Vector2(0f, 1f) : Vector2.zero;
                 player.sprint = distance > 20f;

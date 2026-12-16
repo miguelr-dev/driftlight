@@ -34,7 +34,7 @@ namespace Driftlight
             controller.enabled = true;
             velocity = Vector3.zero;
             pitch = 0f;
-            yaw = Quaternion.LookRotation(face - spawn).eulerAngles.y;
+            if ((face-spawn).sqrMagnitude > .001f) yaw = Quaternion.LookRotation(face - spawn).eulerAngles.y;
             Fuel = 1f;
         }
 

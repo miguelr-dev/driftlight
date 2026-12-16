@@ -339,6 +339,7 @@ namespace Driftlight.EditorTools
             var pod = Unlit("Glow Pod", new Color(0.4f, 2.2f, 1.8f));
             var crystal = Lit("Crystal", new Color(0.12f, 0.05f, 0.2f), 0.9f, 0f, new Color(1.1f, 0.35f, 2.6f));
             var rock = Lit("Mossy Rock", new Color(0.17f, 0.21f, 0.19f), 0.15f);
+            BuildAsteroidHulls();
             var rockMeshes = new Mesh[4];
             for (int i = 0; i < rockMeshes.Length; i++) rockMeshes[i] = SaveMesh(AsteroidMesh(i + 1), $"Asteroid {i + 1}");
 
@@ -413,11 +414,12 @@ namespace Driftlight.EditorTools
                 var p = RandomPoint(420f);
                 if (!Open(p, 12f)) continue;
                 float size = Mathf.Lerp(0.8f, 6f, Mathf.Pow(R(), 1.8f));
-                var go = MeshPart("Rock", rockMeshes[random.Next(rockMeshes.Length)], flora,
+                int variant = random.Next(rockMeshes.Length);
+                var go = MeshPart("Rock", rockMeshes[variant], flora,
                     new Vector3(p.x, H(p.x, p.y) - size * 0.3f, p.y), new Vector3(R() * 360f, R() * 360f, R() * 360f),
                     new Vector3(size * Mathf.Lerp(0.8f, 1.3f, R()), size * Mathf.Lerp(0.5f, 0.9f, R()), size * Mathf.Lerp(0.8f, 1.3f, R())), rock);
                 var collider = go.AddComponent<MeshCollider>();
-                collider.sharedMesh = go.GetComponent<MeshFilter>().sharedMesh;
+                collider.sharedMesh = AssetDatabase.LoadAssetAtPath<Mesh>($"{MeshesDir}/Asteroid {variant+1} Hull.asset");
                 collider.convex = true;
                 placed++;
             }

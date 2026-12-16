@@ -58,9 +58,9 @@ namespace Driftlight
         void OnHit(RaycastHit hit)
         {
             var health = hit.collider.GetComponentInParent<Health>();
-            if (health && health.team != team)
+            if (health && !health.Protected && health.team != team)
             {
-                if (team == Team.Player) PlayerHits++; else EnemyHits++;
+                if (team == Team.Player) { PlayerHits++; GameState.Current.hits++; } else EnemyHits++;
                 bool wasAlive = !health.IsDead;
                 health.TakeDamage(damage, hit.point);
                 if (team == Team.Player && wasAlive && Hud.Instance) Hud.Instance.ShowHitMarker(health.IsDead);
