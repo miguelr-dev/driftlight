@@ -25,7 +25,7 @@ namespace Driftlight.EditorTools
         const string VerdanceLore =
             "\"The gardens sang again tonight. Every flower on Verdance turned to the sky at the same moment, " +
             "as if something up there had called our names. The elders say it is only the season. " +
-            "But the signal is in the soil now, in the roots, in us. Tomorrow, all of us will answer it.\"";
+            "But the signal is in the soil now, in the roots, in us. My granddaughter asked if it would hurt. I told her I didn't know. I think it won't. I think it sounds like coming home. Tomorrow, all of us will answer it.\"";
 
         [MenuItem("DRIFTLIGHT/Rebuild Verdance Scene (overwrites it)", priority = 11)]
         static void RebuildVerdanceMenu()
@@ -557,7 +557,7 @@ namespace Driftlight.EditorTools
             fragment.collectEffect = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabsDir}/Warp In Flash.prefab");
             fragment.fragmentTitle = "SIGNAL FRAGMENT 1 / 3";
             fragment.loreText = VerdanceLore;
-            fragment.afterObjective = "Fragment recovered. The signal goes deeper into the system (next planet coming soon)";
+            fragment.afterObjective = "Fragment recovered. The signal goes deeper into the system.";
         }
 
         static void BuildLandedShip(Transform world, Func<float, float, float> H)

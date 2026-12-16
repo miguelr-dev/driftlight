@@ -21,10 +21,10 @@ namespace Driftlight
 
         [TextArea(3, 12)]
         public string controlsText =
-            "MOUSE  steer\nLEFT CLICK  fire\nW / S  thrust / brake\nA / D  strafe\nQ / E  roll\nSPACE / CTRL  up / down\nSHIFT  boost\nHOLD F  warp (when unlocked)\nESC  free the mouse";
+            "MOUSE  steer\nLEFT CLICK  fire\nW / S  thrust / brake\nA / D  strafe\nQ / E  roll\nSPACE / CTRL  up / down\nSHIFT  boost\nHOLD F  warp (when unlocked)\nESC  settings / pause";
         [TextArea(3, 12)]
         public string footControlsText =
-            "MOUSE  look\nW A S D  move\nSHIFT  sprint\nSPACE  jump\nE  interact\nESC  free the mouse";
+            "MOUSE  look\nW A S D  move\nSHIFT  sprint\nSPACE  jump\nE  interact\nESC  settings / pause";
         public float controlsHintSeconds = 14f;
 
         Font font;
@@ -36,6 +36,7 @@ namespace Driftlight
         Text speedText;
         Image boostFill;
         Text controlsHint;
+        Text steeringHint;
         float hintTimer;
 
         ShipController ship;
@@ -69,15 +70,11 @@ namespace Driftlight
         // On-foot section
         RectTransform footGroup;
         Text footControlsHint;
+        Text footSteeringHint, guide;
+        public void Guide(string message) => guide.text = message;
         Text fragmentsText;
         Text promptText;
         PlayerFootController footPlayer;
-
-        // Lore panel
-        CanvasGroup lorePanel;
-        Text loreTitle;
-        Text loreBody;
-        float loreTimer;
 
         // Messages (all scenes)
         Text objectiveLabel;
@@ -108,7 +105,8 @@ namespace Driftlight
             BuildCombatHud();
             BuildWarpHud();
             BuildFootHud();
-            BuildLorePanel();
+            gameObject.AddComponent<FlightSettings>();
+            gameObject.AddComponent<Campaign>().Initialize(canvas);
             hintTimer = controlsHintSeconds;
         }
 
@@ -129,21 +127,12 @@ namespace Driftlight
             UpdateCombatHud();
             UpdateWarpHud();
             UpdateFootHud();
-            UpdateLorePanel();
         }
 
         /// <summary>Shows an interaction prompt under the crosshair (null hides it).</summary>
         public void SetPrompt(string text)
         {
             promptText.text = text ?? "";
-        }
-
-        /// <summary>Shows a log from the vanished people in a panel at the bottom of the screen.</summary>
-        public void ShowLore(string title, string body, float seconds)
-        {
-            loreTitle.text = Spaced(title ?? "");
-            loreBody.text = body ?? "";
-            loreTimer = seconds;
         }
 
         // ------------------------------------------------------------------ warp
@@ -179,12 +168,14 @@ namespace Driftlight
         void BuildFootHud()
         {
             footGroup = Group("On Foot");
+            guide = Label("Scanner", footGroup, Vector2.zero, new Vector2(60f, 78f), new Vector2(660f, 82f), 24, TextAnchor.LowerLeft, Accent);
             Box("Dot", footGroup, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(5f, 5f), new Color(1f, 1f, 1f, 0.85f));
             promptText = Label("Prompt", footGroup, new Vector2(0.5f, 0.5f), new Vector2(0f, -70f), new Vector2(900f, 40f), 26, TextAnchor.MiddleCenter, Accent);
             Label("Fragments Label", footGroup, new Vector2(1f, 0f), new Vector2(-60f, 100f), new Vector2(400f, 24f), 18, TextAnchor.LowerRight, AccentDim).text = "SIGNAL FRAGMENTS";
             fragmentsText = Label("Fragments", footGroup, new Vector2(1f, 0f), new Vector2(-60f, 50f), new Vector2(400f, 56f), 46, TextAnchor.LowerRight, Violet);
             footControlsHint = Label("Controls", footGroup, new Vector2(1f, 1f), new Vector2(-60f, -60f), new Vector2(420f, 220f), 18, TextAnchor.UpperRight, new Color(1f, 1f, 1f, 0.8f));
             footControlsHint.text = footControlsText;
+            footSteeringHint = Label("Planet Controls", footGroup, new Vector2(0.5f, 0f), new Vector2(0f, 22f), new Vector2(1100f, 28f), 18, TextAnchor.MiddleCenter, Accent);
             footGroup.gameObject.SetActive(false);
         }
 
@@ -193,31 +184,18 @@ namespace Driftlight
             bool show = footPlayer != null && ship == null;
             if (footGroup.gameObject.activeSelf != show) footGroup.gameObject.SetActive(show);
             if (!show) return;
+            bool keyboardOnly = PlayerPrefs.GetInt(ShipPlayerInput.KeyboardModeKey, 0) == 1;
+            footControlsHint.text = footPlayer.jetpack
+                ? "SHIFT + W  sprint toward the edge\nHOLD SPACE  fly across\nRELEASE SPACE  land and refill\nR  scan for the next landing"
+                : keyboardOnly
+                ? "ARROWS  look\nW A S D  move\nSHIFT  sprint\nSPACE  jump\nE  interact\nM  trackpad / mouse mode\nESC  settings / pause"
+                : footControlsText;
+            footSteeringHint.text = footPlayer.jetpack
+                ? "WASD move    SHIFT sprint    HOLD SPACE jetpack    R scan    E collect    ESC settings"
+                : "WASD move    ARROWS / MOUSE look    SHIFT sprint    SPACE jump    R scan    E collect";
             fragmentsText.text = $"{GameState.FragmentsFound} / {GameState.TotalFragments}";
             footControlsHint.color = new Color(1f, 1f, 1f, Mathf.Clamp01(hintTimer / 2f) * 0.8f);
             hintTimer -= Time.deltaTime;
-        }
-
-        // ------------------------------------------------------------------ lore panel
-
-        void BuildLorePanel()
-        {
-            var panel = Box("Lore Panel", root, new Vector2(0.5f, 0f), new Vector2(0f, 150f), new Vector2(980f, 250f), new Color(0.02f, 0.04f, 0.07f, 0.78f));
-            lorePanel = panel.gameObject.AddComponent<CanvasGroup>();
-            lorePanel.alpha = 0f;
-            lorePanel.blocksRaycasts = false;
-            Box("Accent", panel.rectTransform, new Vector2(0f, 1f), Vector2.zero, new Vector2(980f, 3f), Violet);
-            loreTitle = Label("Title", panel.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -22f), new Vector2(920f, 34f), 22, TextAnchor.UpperCenter, Violet);
-            loreBody = Label("Body", panel.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -66f), new Vector2(900f, 170f), 23, TextAnchor.UpperCenter, Color.white);
-            loreBody.fontStyle = FontStyle.Italic;
-            loreBody.lineSpacing = 1.15f;
-        }
-
-        void UpdateLorePanel()
-        {
-            float target = loreTimer > 0f ? 1f : 0f;
-            loreTimer -= Time.deltaTime;
-            lorePanel.alpha = Mathf.MoveTowards(lorePanel.alpha, target, Time.deltaTime * 1.5f);
         }
 
         // ------------------------------------------------------------------ public API
@@ -470,6 +448,7 @@ namespace Driftlight
             // Top-right: controls reminder that fades out.
             controlsHint = Label("Controls", flightGroup, new Vector2(1f, 1f), new Vector2(-60f, -60f), new Vector2(420f, 260f), 18, TextAnchor.UpperRight, new Color(1f, 1f, 1f, 0.8f));
             controlsHint.text = controlsText;
+            steeringHint = Label("Steering Mode", flightGroup, new Vector2(0.5f, 0f), new Vector2(0f, 22f), new Vector2(1000f, 28f), 18, TextAnchor.MiddleCenter, Accent);
         }
 
         void UpdateFlightHud()
@@ -478,6 +457,14 @@ namespace Driftlight
             if (flightGroup.gameObject.activeSelf != show) flightGroup.gameObject.SetActive(show);
             if (!show) return;
 
+            bool keyboardMode = shipInput && shipInput.keyboardSteeringOnly;
+            steeringHint.text = keyboardMode
+                ? "ARROWS steer   J fire   W/S thrust/brake   SHIFT boost   M mouse mode   ESC settings"
+                : "MOUSE / ARROWS steer   J / LEFT CLICK fire   M keyboard mode   ESC settings";
+            controlsHint.text = keyboardMode
+                ? "ARROWS  steer\nJ  fire (hold)\nW / S  thrust / brake\nA / D  strafe\nQ / E  roll\nSPACE / CTRL  up / down\nSHIFT  boost\nHOLD F  warp (when unlocked)\nM  switch to mouse steering"
+                : controlsText;
+            if (!warpDrive) controlsHint.text = controlsHint.text.Replace("HOLD F  warp (when unlocked)\n", "");
             Vector2 stick = shipInput ? shipInput.Stick : ship.steer;
             aimCursor.anchoredPosition = stick * 150f;
             SetBar(boostFill, ship.BoostEnergy);

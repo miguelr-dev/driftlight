@@ -48,9 +48,10 @@ namespace Driftlight
                 Hud.Instance?.ShowTitle("HOSTILES INBOUND", $"Wave {w + 1} of {waves.Length}", 2.5f);
                 Sfx.Play2D(Sfx.Alarm, 0.5f);
 
+                int personalityOffset = UnityEngine.Random.Range(0, 3);
                 for (int i = 0; i < waves[w]; i++)
                 {
-                    SpawnDrone();
+                    SpawnDrone((FighterPilot.Style)((i + personalityOffset) % 3));
                     yield return new WaitForSeconds(0.35f);
                 }
 
@@ -74,14 +75,15 @@ namespace Driftlight
             Cleared?.Invoke();
         }
 
-        void SpawnDrone()
+        void SpawnDrone(FighterPilot.Style personality)
         {
             var player = ShipController.Player;
             if (!player || !dronePrefab) return;
 
             Vector3 direction = (player.transform.forward * 0.8f + UnityEngine.Random.insideUnitSphere * 0.7f).normalized;
             Vector3 position = player.transform.position + direction * spawnDistance;
-            Instantiate(dronePrefab, position, Quaternion.LookRotation(-direction));
+            var fighter = Instantiate(dronePrefab, position, Quaternion.LookRotation(-direction));
+            fighter.Pilot.SetStyle(personality);
             if (warpInEffect) Instantiate(warpInEffect, position, Quaternion.identity);
             Sfx.Play(Sfx.WarpIn, position, 0.6f);
         }

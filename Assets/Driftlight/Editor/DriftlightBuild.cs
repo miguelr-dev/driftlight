@@ -20,6 +20,11 @@ namespace Driftlight.EditorTools
 
         static void Build(BuildTarget target, string path)
         {
+            var packages = UnityEditor.PackageManager.PackageInfo.GetAllRegisteredPackages();
+            foreach (string required in new[] { "com.unity.modules.terrain", "com.unity.modules.terrainphysics" })
+                if (!packages.Any(package => package.name == required))
+                    throw new System.Exception($"[DRIFTLIGHT] Cannot build Verdance without {required}. Enable it in Packages/manifest.json.");
+
             PlayerSettings.runInBackground = true;
             PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
             PlayerSettings.defaultScreenWidth = 1600;
@@ -27,6 +32,11 @@ namespace Driftlight.EditorTools
             PlayerSettings.resizableWindow = true;
 
             var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
+            foreach (string level in new[] { "Space", "Verdance", "Cinder", "Source" })
+                if (!scenes.Contains($"Assets/Scenes/{level}.unity"))
+                    throw new System.Exception($"Missing campaign scene: {level}");
+            if (scenes[0] != DriftlightBuilder.SpaceScenePath)
+                throw new System.Exception("Space must be the first scene in the build.");
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
                 scenes = scenes,

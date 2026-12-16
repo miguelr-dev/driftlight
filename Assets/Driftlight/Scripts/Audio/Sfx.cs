@@ -12,10 +12,22 @@ namespace Driftlight
     {
         const int SampleRate = 44100;
 
-        static AudioClip playerShot, enemyShot, impact, explosion, warpIn, alarm, shieldHit, hullHit, warpCharge, warpBoom, pickup;
+        static AudioClip playerShot, enemyShot, impact, explosion, warpIn, alarm, shieldHit, hullHit, warpCharge, warpBoom, pickup, song;
 
         public static AudioClip WarpCharge => warpCharge != null ? warpCharge : warpCharge = Build("Warp Charge", 1.9f, d => Whoosh(d, 70f, 720f, 0.3f, 9));
         public static AudioClip WarpBoom => warpBoom != null ? warpBoom : warpBoom = Build("Warp Boom", 2.6f, d => Whoosh(d, 900f, 60f, 0.65f, 13));
+        public static AudioClip Song => song != null ? song : song = Build("Answering", 12f, data =>
+        {
+            float[] notes = { 220f, 329.63f, 440f, 493.88f, 659.26f, 587.33f, 493.88f, 440f };
+            for (int n = 0; n < notes.Length; n++)
+            for (int i = n * SampleRate; i < data.Length; i++)
+            {
+                float t = i / (float)SampleRate - n;
+                float phase = 2f * Mathf.PI * notes[n] * t;
+                data[i] += 0.17f * Mathf.Clamp01(t * 4f) * Mathf.Exp(-0.85f * t)
+                    * (Mathf.Sin(phase) + 0.45f * Mathf.Sin(phase * 1.003f) + 0.21f * Mathf.Sin(phase * 2f));
+            }
+        });
         public static AudioClip Pickup => pickup != null ? pickup : pickup = Build("Pickup", 1.4f, Chime);
 
         public static AudioClip PlayerShot => playerShot != null ? playerShot : playerShot = Build("Player Shot", 0.16f, d => Laser(d, 1700f, 380f, 20f, 0.35f));

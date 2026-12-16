@@ -36,8 +36,7 @@ namespace Driftlight
         public Health Health { get; private set; }
         public Vector3 Velocity { get; private set; }
 
-        Vector3 breakDirection;
-        float breakUntil;
+        public FighterPilot Pilot { get; private set; }
         float fireReadyTime;
         float punch;
         Health playerHealth;
@@ -46,7 +45,8 @@ namespace Driftlight
         {
             Health = GetComponent<Health>();
             Health.Died += OnDied;
-            Health.Damaged += (amount, point) => punch = 1f;
+            Pilot = new FighterPilot(Random.Range(0, int.MaxValue), (FighterPilot.Style)Random.Range(0, 3));
+            Health.Damaged += (amount, point) => { punch = 1f; Pilot.ReactToHit(); };
             if (!blaster) blaster = GetComponentInChildren<Blaster>();
 
             // Upgrade old serialized prefabs without rebuilding teammates' scenes.
@@ -69,16 +69,9 @@ namespace Driftlight
                 if (!playerHealth) playerHealth = player.GetComponent<Health>();
                 Vector3 toPlayer = player.transform.position - transform.position;
                 float distance = toPlayer.magnitude;
-                // Close in visibly, then fly past and turn for another attack run.
-                bool breaking = Time.time < breakUntil;
-                if (!breaking && distance < 28f)
-                {
-                    breakDirection = (transform.forward + transform.right * Random.Range(-0.6f, 0.6f)).normalized;
-                    breakUntil = Time.time + 2.2f;
-                    breaking = true;
-                }
-                Vector3 approach = toPlayer + player.Velocity * 0.35f;
-                desiredVelocity = (breaking ? breakDirection : approach.normalized) * speed;
+                Pilot.Tick(dt, transform.position, transform.forward, player.transform.position, player.Velocity,
+                    speed, preferredDistance, orbitStrength, Health.Hull01);
+                desiredVelocity = Pilot.DesiredVelocity;
 
                 // Keep some space from other drones.
                 foreach (var other in Active)
@@ -89,17 +82,19 @@ namespace Driftlight
                     if (d < 18f && d > 0.01f) desiredVelocity += apart / d * (18f - d) * 1.5f;
                 }
 
-                // Aim where the player is going to be.
+                desiredVelocity = Vector3.ClampMagnitude(desiredVelocity, speed * 1.35f);
+
+                // Each pilot estimates a slightly different interception point.
                 float boltSpeed = blaster && blaster.projectilePrefab ? blaster.projectilePrefab.speed : 200f;
-                Vector3 lead = player.transform.position + player.Velocity * (distance / boltSpeed);
+                Vector3 lead = player.transform.position + player.Velocity * (distance / Mathf.Max(1f, boltSpeed)) * Pilot.LeadFactor;
                 Vector3 aim = lead - transform.position;
                 if (aim.sqrMagnitude > 0.01f)
-                    transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(breaking ? breakDirection : aim), 1f - Mathf.Exp(-turnSpeed * dt));
+                    transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(Pilot.IsDisengaging ? desiredVelocity.normalized : aim), 1f - Mathf.Exp(-turnSpeed * dt));
 
                 if (blaster)
                 {
                     bool playerAlive = !(playerHealth && playerHealth.IsDead) && player.ControlsEnabled;
-                    blaster.triggerHeld = playerAlive && !breaking && Time.time > fireReadyTime && distance < fireRange
+                    blaster.triggerHeld = playerAlive && Pilot.WantsToFire && Time.time > fireReadyTime && distance < fireRange
                                           && Vector3.Angle(transform.forward, aim) < fireAngle;
                     blaster.externalVelocity = Velocity;
                     blaster.aimPoint = lead; // bolts go where the player will be, not where the drone happens to face

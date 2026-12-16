@@ -29,6 +29,15 @@ namespace Driftlight.EditorTools
             CaptureAll();
         }
 
+        public static void CaptureFinalLevels()
+        {
+            foreach (string name in new[] { "Cinder", "Source" })
+            {
+                EditorSceneManager.OpenScene($"Assets/Scenes/{name}.unity", OpenSceneMode.Single);
+                Capture(name, 1280, 720);
+            }
+        }
+
         /// <summary>Opens every scene in the build list and saves a screenshot of each.</summary>
         public static void CaptureAll()
         {
