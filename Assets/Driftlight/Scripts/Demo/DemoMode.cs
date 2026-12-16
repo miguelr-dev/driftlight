@@ -13,6 +13,8 @@ namespace Driftlight
     /// </summary>
     public static class DemoMode
     {
+        public static bool Recovery { get; private set; }
+        public static bool Verify { get; private set; }
         public static bool Autoplay { get; private set; }
         public static string CaptureFolder { get; private set; }
         /// <summary>-scene &lt;name&gt;: jump straight to a scene (e.g. Verdance) instead of the first one.</summary>
@@ -21,7 +23,7 @@ namespace Driftlight
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Init()
         {
-            Autoplay = false;
+            Recovery = Verify = Autoplay = false;
             CaptureFolder = null;
             StartScene = null;
             if (Application.isEditor) return;
@@ -29,13 +31,20 @@ namespace Driftlight
             string[] args = Environment.GetCommandLineArgs();
             for (int i = 0; i < args.Length; i++)
             {
-                if (args[i] == "-autoplay") Autoplay = true;
+                if (args[i] == "-verifyCampaign") Verify = Autoplay = true;
+                else if (args[i] == "-verifyRecovery") Recovery = Verify = Autoplay = true;
+                else if (args[i] == "-autoplay") Autoplay = true;
                 else if (args[i] == "-capture" && i + 1 < args.Length) CaptureFolder = args[++i];
                 else if (args[i] == "-scene" && i + 1 < args.Length) StartScene = args[++i];
             }
             // Keep automated movement representative of interactive play rather than
             // running tiny headless steps below CharacterController's movement threshold.
-            if (Autoplay) Application.targetFrameRate = 60;
+            if (Verify)
+            {
+                Time.captureDeltaTime = 1f / 60;
+                UnityEngine.Random.InitState(1976);
+            }
+            else if (Autoplay) Application.targetFrameRate = 60;
             if (!Autoplay && !string.IsNullOrEmpty(StartScene))
                 SceneManager.sceneLoaded += LoadRequestedScene;
             if (!Autoplay && CaptureFolder == null) return;

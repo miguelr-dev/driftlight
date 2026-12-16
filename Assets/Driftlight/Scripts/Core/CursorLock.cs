@@ -13,11 +13,12 @@ namespace Driftlight
         {
             var input = ShipController.Player ? ShipController.Player.GetComponent<ShipPlayerInput>() : null;
             bool keyboardOnly = input ? input.keyboardSteeringOnly : PlayerFootController.Player && PlayerPrefs.GetInt(ShipPlayerInput.KeyboardModeKey, 0) == 1;
-            SetLocked(lockOnStart && !keyboardOnly);
+            SetLocked(lockOnStart && !keyboardOnly && !Campaign.Blocked);
         }
 
         void Update()
         {
+            if (Campaign.Blocked) return;
             var keyboard = Keyboard.current;
             var mouse = Mouse.current;
             if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame)

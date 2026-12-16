@@ -32,6 +32,11 @@ namespace Driftlight.EditorTools
             PlayerSettings.resizableWindow = true;
 
             var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
+            foreach (string level in new[] { "Space", "Verdance", "Cinder", "Source" })
+                if (!scenes.Contains($"Assets/Scenes/{level}.unity"))
+                    throw new System.Exception($"Missing campaign scene: {level}");
+            if (scenes[0] != DriftlightBuilder.SpaceScenePath)
+                throw new System.Exception("Space must be the first scene in the build.");
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
                 scenes = scenes,

@@ -13,6 +13,7 @@ namespace Driftlight
 
         PlayerFootController player;
         SignalFragment fragment;
+        SurfaceGuide guide;
         float time;
         Vector3 lastPosition;
         float stuckTimer;
@@ -30,6 +31,7 @@ namespace Driftlight
         {
             float dt = Time.deltaTime;
             time += dt;
+            player.jetHeld = false;
             player.move = Vector2.zero;
             player.sprint = false;
             player.interactPressed = false;
@@ -49,6 +51,23 @@ namespace Driftlight
                 return;
             }
 
+            if (!guide) guide = FindAnyObjectByType<SurfaceGuide>();
+            if (guide && guide.IsForge)
+            {
+                Vector3 delta = guide.Target - transform.position;
+                delta.y = 0f;
+                player.LookAt(guide.Target + Vector3.up * 1.5f, 7f);
+                bool final = guide.Checkpoint == guide.landings.Length - 1;
+                if (final && delta.magnitude < 3f) player.interactPressed = player.IsGrounded;
+                else if (Vector3.Angle(transform.forward, delta) < 25f && delta.magnitude > 1.5f)
+                {
+                    player.sprint = true;
+                    player.move = Vector2.up;
+                    player.jetHeld = !final && delta.magnitude < 20 && delta.magnitude > 11;
+                    player.jump = player.jetHeld && player.IsGrounded;
+                }
+                return;
+            }
             Vector3 target = fragment.transform.position;
             Vector3 flat = target - transform.position;
             flat.y = 0f;

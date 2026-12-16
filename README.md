@@ -30,7 +30,7 @@ We all work across the whole stack: the "backend" (gameplay code, AI, upgrade an
 |---|---|---|---|
 | 1 | **The Drift** | Space fight at the derelict signal relay, then warp | ~2 min |
 | 2 | **Verdance** | Glowing jungle at dusk. Learn the **scanner**, follow the beam, recover signal fragment 1 | ~3 min |
-| 3 | **Cinder** | Lava fields and eruptions. Use the **jetpack** to cross the lava to fragment 2 | ~3 min |
+| 3 | **Cinder** | Forge platforms above a lava field. Use the **jetpack** to cross the lava to fragment 2 | ~3 min |
 | 4 | **The Source** | Short boss fight, fragment 3 and the story reveal | ~2 min |
 
 Between planets you **pick 1 of 3 upgrades** (shields, fire rate or boost), paid for with the salvage you collected.
@@ -97,21 +97,28 @@ Glacius, Mirage, Abyssa, Prism and Hollow, the grapple, and a full upgrade shop.
 - [x] Ship flight and chase camera
 - [x] Space combat: blasters, enemy drones, waves, HUD
 - [x] Warp drive and the first planet (Verdance)
-- [ ] Main menu
+- [x] Main menu
 - [x] Story bible and fragment logs (`docs/STORY.md`)
-- [ ] Cinder
-- [ ] Upgrade picker
-- [ ] Scanner and jetpack
-- [ ] The Source: boss fight and reveal
+- [x] Cinder
+- [x] Upgrade picker
+- [x] Scanner and jetpack
+- [x] The Source, Warden fight, reveal and replay
 
-## Roadmap
+## Playing through the campaign
 
-| Milestone | Goal |
-|---|---|
-| **Group review (now)** | Fly the ship, fight enemy drones, warp to Verdance, recover fragment 1 |
-| **Milestone 2** | Main menu, Cinder, the upgrade picker, the full story |
-| **Milestone 3** | The Source and the boss; the whole 10-minute run playable start to finish |
-| **Final** | Polish: audio, effects, balancing, the gameplay video |
+1. Choose **Begin flight** or press **Enter**. Defeat both waves and hold **F** until the warp bar fills.
+2. Follow the violet beam on Verdance. **R** shows direction and distance. Press **E** near the shard. Logs stay open until you press **Enter** or click through.
+3. At each shipyard, choose **1** for shields, **2** for blasters, or **3** for boost. Each upgrade costs 40 salvage and applies at the Source. Press **F** to skip. You can stack the same upgrade twice.
+4. On Cinder, follow the cyan arrows. Sprint with **Shift + W**, then hold **Space** just before the rim. Release Space to land and refill. Missing a jump returns you to the last platform. Use **E** at the final shard.
+5. Defeat the Warden at the Source. It speeds up at half health. If you lose your ship here, you keep your upgrades and retry this fight. Read the last log and choose **Leave the system**. The credits offer **Play again** or **Quit**.
+
+Checkpoints last for the current run. Starting over clears fragments, salvage and upgrades while keeping control settings.
+
+### Campaign checks
+
+Run the built executable with `-batchmode -nographics -verifyCampaign -logFile campaign.log`. The pilot uses normal movement, damage and collection, then checks that replay resets the run. Use `-verifyRecovery` instead to simulate a missed jump and a lost ship and test both checkpoints. Look for `[DEMO] PASS: replay reset` and process exit code 0. The separate `-autoplay` recording mode keeps the ship alive.
+
+For manual testing, use `-scene Verdance`, `-scene Cinder` or `-scene Source` to start at a particular stop without upgrades. Rebuild the last two scenes with `Driftlight.EditorTools.DriftlightBuilder.BuildFinalLevels` only when changing their generator.
 
 ---
 
@@ -123,7 +130,7 @@ Glacius, Mirage, Abyssa, Prism and Hollow, the grapple, and a full upgrade shop.
    git clone https://github.com/miguelr-dev/driftlight.git
    ```
 3. In Unity Hub choose **Add → Add project from disk** and pick the `driftlight` folder.
-4. Open `Assets/Scenes/Space.unity` and press **Play**. Click the Game view to capture the mouse; **Esc** frees it.
+4. Open `Assets/Scenes/Space.unity` and press **Play**. Choose **Begin flight** in the Game view. **Esc** opens settings.
 
 ### Controls
 
@@ -146,7 +153,8 @@ Glacius, Mirage, Abyssa, Prism and Hollow, the grapple, and a full upgrade shop.
 | Mouse / arrow keys | Look (saved sensitivity and control mode also apply on Verdance) |
 | W A S D | Move |
 | Shift | Sprint |
-| Space | Jump |
+| Space | Jump, hold for jetpack on Cinder |
+| R | Scan for the next landing or fragment |
 | E | Interact (recover signal fragments) |
 
 Click **SETTINGS** or press **Esc** to pause and adjust trackpad/mouse sensitivity
@@ -196,8 +204,11 @@ shield interaction, death handling and pickup pass-through distances.
 |---|---|
 | ![The Drift: the ship, the signal relay and Verdance](docs/screenshots/Space.png) | ![Verdance at dusk, with the signal beam over the ruins](docs/screenshots/Verdance.png) |
 
-To resume directly on Verdance in a local build, launch the game executable with
-`-scene Verdance` (without `-autoplay` for manual controls). Both Unity terrain
+| Cinder | The Source |
+|---|---|
+| ![Cinder forge crossings](docs/screenshots/Cinder.png) | ![The Warden at the Source](docs/screenshots/Source.png) |
+
+Both Unity terrain
 modules must remain enabled in `Packages/manifest.json`; the build checks for them
 so the planet's ground and collision are included.
 

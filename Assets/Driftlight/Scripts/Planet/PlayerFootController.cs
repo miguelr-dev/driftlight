@@ -22,6 +22,22 @@ namespace Driftlight
         public float jumpHeight = 1.7f;
         public float gravity = -17f;
 
+        public bool jetpack;
+        [NonSerialized] public bool jetHeld;
+        bool waitingForRelease;
+        public float Fuel { get; private set; } = 1f;
+
+        public void ReturnTo(Vector3 spawn, Vector3 face)
+        {
+            controller.enabled = false;
+            transform.position = spawn + Vector3.up * 0.08f;
+            controller.enabled = true;
+            velocity = Vector3.zero;
+            pitch = 0f;
+            yaw = Quaternion.LookRotation(face - spawn).eulerAngles.y;
+            Fuel = 1f;
+        }
+
         [Header("Camera")]
         public float headBobAmount = 0.05f;
         public float headBobFrequency = 1.8f;
@@ -83,6 +99,20 @@ namespace Driftlight
             if (jump && controller.isGrounded && ControlsEnabled) velocity.y = Mathf.Sqrt(jumpHeight * -2f * gravity);
             jump = false;
             velocity.y += gravity * dt;
+            if (jetpack)
+            {
+                if (controller.isGrounded)
+                {
+                    if (Fuel < 1f) waitingForRelease = true;
+                    Fuel = 1f;
+                }
+                if (!jetHeld) waitingForRelease = false;
+                if (jetHeld && !waitingForRelease && ControlsEnabled && Fuel > 0f)
+                {
+                    Fuel = Mathf.Max(0f, Fuel - dt / 1.1f);
+                    velocity.y = Mathf.MoveTowards(velocity.y, 5.6f, 34f * dt);
+                }
+            }
             velocity = new Vector3(horizontal.x, velocity.y, horizontal.z);
             controller.Move(velocity * dt);
 

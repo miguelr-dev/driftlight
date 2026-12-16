@@ -61,7 +61,7 @@ namespace Driftlight
             if (hud)
             {
                 hud.SetPrompt(null);
-                hud.ShowLore(fragmentTitle, loreText, 12f);
+                Campaign.Instance.ReadFragment(fragmentTitle, loreText);
                 hud.SetObjective(afterObjective);
             }
 

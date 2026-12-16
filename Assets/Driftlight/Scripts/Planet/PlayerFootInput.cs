@@ -27,7 +27,7 @@ namespace Driftlight
             {
                 player.move = Vector2.zero;
                 player.lookDelta = Vector2.zero;
-                player.sprint = player.jump = player.interactPressed = false;
+                player.jetHeld = player.sprint = player.jump = player.interactPressed = false;
                 return;
             }
 
@@ -44,6 +44,7 @@ namespace Driftlight
 
             player.move = new Vector2(Axis(keyboard.dKey.isPressed, keyboard.aKey.isPressed), Axis(keyboard.wKey.isPressed, keyboard.sKey.isPressed));
             player.sprint = keyboard.leftShiftKey.isPressed;
+            player.jetHeld = keyboard.spaceKey.isPressed;
             if (keyboard.spaceKey.wasPressedThisFrame) player.jump = true;
             player.interactPressed = keyboard.eKey.wasPressedThisFrame;
         }

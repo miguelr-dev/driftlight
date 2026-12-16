@@ -10,6 +10,8 @@ namespace Driftlight
     {
         public static FlightSettings Instance { get; private set; }
         public bool IsOpen { get; private set; }
+        internal Transform CanvasRoot { get; private set; }
+        internal GameObject SettingsButton { get; private set; }
         GameObject panel;
         Slider sensitivity;
         Text sensitivityValue, modeLabel, controlsHelp;
@@ -17,7 +19,7 @@ namespace Driftlight
         float previousTimeScale;
         CursorLockMode previousCursorMode;
         int openedFrame = -1;
-        public bool BlocksInput => IsOpen || Time.frameCount == openedFrame;
+        public bool BlocksInput => Campaign.Blocked || IsOpen || Time.frameCount == openedFrame;
 
         ShipPlayerInput Input => ShipController.Player ? ShipController.Player.GetComponent<ShipPlayerInput>() : null;
 
@@ -40,8 +42,9 @@ namespace Driftlight
                 events.transform.SetParent(transform, false);
                 events.GetComponent<InputSystemUIInputModule>().AssignDefaultActions();
             }
-            var root = canvasObject.transform;
+            var root = CanvasRoot = canvasObject.transform;
             var settingsButton = Button(root, "SETTINGS  [ESC]", new Vector2(0f, 0f), new Vector2(220f, 42f), Toggle);
+            SettingsButton = settingsButton.gameObject;
             var buttonRect = (RectTransform)settingsButton.transform;
             buttonRect.anchorMin = buttonRect.anchorMax = buttonRect.pivot = Vector2.one;
             buttonRect.anchoredPosition = new Vector2(-52f, -12f);
@@ -81,6 +84,7 @@ namespace Driftlight
 
         public void Toggle()
         {
+            if (Campaign.Blocked) return;
             openedFrame = Time.frameCount;
             if (!IsOpen)
             {
@@ -129,7 +133,9 @@ namespace Driftlight
 
         void Refresh()
         {
-            controlsHelp.text = PlayerFootController.Player && !Input
+            controlsHelp.text = PlayerFootController.Player && PlayerFootController.Player.jetpack
+                ? "Sprint with Shift + W. Hold Space to fly. Land to refill.\nR scans for the next landing. E collects the fragment."
+                : PlayerFootController.Player && !Input
                 ? "WASD move. Arrow keys or trackpad look. E collect.\nM switches control mode. Shift sprint. Space jump."
                 : "Arrow keys also steer. Hold J to fire without clicking.\nM switches steering mode during flight.";
             float value = Input ? Input.SensitivityMultiplier : PlayerPrefs.GetFloat(ShipPlayerInput.SensitivityKey, 1f);
@@ -155,14 +161,14 @@ namespace Driftlight
             return rect;
         }
 
-        static Image Image(Transform parent, string name, Vector2 position, Vector2 size, Color color)
+        internal static Image Image(Transform parent, string name, Vector2 position, Vector2 size, Color color)
         {
             var image = Rect(parent, name, position, size).gameObject.AddComponent<Image>();
             image.color = color;
             return image;
         }
 
-        Text Label(Transform parent, string text, Vector2 position, Vector2 size, int fontSize, Color color)
+        internal Text Label(Transform parent, string text, Vector2 position, Vector2 size, int fontSize, Color color)
         {
             var label = Rect(parent, text, position, size).gameObject.AddComponent<Text>();
             label.font = font;
@@ -174,7 +180,7 @@ namespace Driftlight
             return label;
         }
 
-        Button Button(Transform parent, string text, Vector2 position, Vector2 size, UnityEngine.Events.UnityAction action)
+        internal Button Button(Transform parent, string text, Vector2 position, Vector2 size, UnityEngine.Events.UnityAction action)
         {
             var image = Image(parent, text, position, size, new Color(0.10f, 0.20f, 0.29f, 1f));
             var button = image.gameObject.AddComponent<Button>();

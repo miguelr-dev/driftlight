@@ -26,6 +26,11 @@ namespace Driftlight
 
         void Update()
         {
+            if (!ship.ControlsEnabled || Campaign.Blocked)
+            {
+                foreach (var gun in blasters) gun.triggerHeld = false;
+                return;
+            }
             float dt = Time.deltaTime;
             var target = EnemyDrone.Nearest(transform.position);
             Vector3 aim;
