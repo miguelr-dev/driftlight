@@ -18,30 +18,19 @@ namespace Driftlight
         int frame;
         int sample;
 
-        // A compact in-engine gameplay reel. Sample at 30 fps without changing the test simulation.
+        // Retain the opening approach and first contact in each orbit for visual review.
         bool Highlight()
         {
-            if (++sample % 2 != 0) return false;
-            var page = Campaign.Instance.Current;
-            if (page == Campaign.Page.StartRun || page == Campaign.Page.Ending) return true;
-            if (page == Campaign.Page.Outfit) return GameState.FragmentsFound == 1;
-            if (page != Campaign.Page.Gameplay) return false;
-            float time = Time.timeSinceLevelLoad;
-            switch (GameState.Current.level)
-            {
-                case "Space": return time > 7 && time < 12;
-                case "Verdance": return time > 1.4f && time < 6 || time > 9.5f && time < 14;
-                case "Cinder": return time > 3 && time < 10;
-                case "Source": return time > 1.2f && time < 6.5f || time > 10 && time < 14;
-                default: return false;
-            }
+            if (Campaign.Instance.Current != Campaign.Page.Gameplay) return true;
+            return Time.timeSinceLevelLoad < 9f && GameState.Current.Wave == 0 && GameState.Current.retries == 0;
         }
-
 
         IEnumerator Start()
         {
             Directory.CreateDirectory(folder);
             if (!DemoMode.Verify) Time.captureFramerate = frameRate;
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = -1;
             Debug.Log($"[DEMO] Capturing frames to {Path.GetFullPath(folder)}");
 
             var endOfFrame = new WaitForEndOfFrame();
@@ -49,6 +38,8 @@ namespace Driftlight
             while (true)
             {
                 yield return endOfFrame;
+                // Output 30 frames per second at 1x speed from the 60 Hz test simulation.
+                if (DemoMode.Verify && sample++ % 2 != 0) continue;
                 if (DemoMode.Highlights && (!Campaign.Instance || !Highlight())) continue;
                 // At the end of the frame the screen holds the finished image, HUD included.
                 int width = Screen.width, height = Screen.height;
@@ -57,8 +48,7 @@ namespace Driftlight
                     if (shot != null) Destroy(shot);
                     shot = new Texture2D(width, height, TextureFormat.RGB24, false);
                 }
-                shot.ReadPixels(new Rect(0, 0, width, height), 0, 0);
-                shot.Apply(false);
+                shot.ReadPixels(new Rect(0, 0, width, height), 0, 0, false);
                 File.WriteAllBytes(Path.Combine(folder, $"frame_{frame:D5}.jpg"), shot.EncodeToJPG(jpgQuality));
                 frame++;
             }

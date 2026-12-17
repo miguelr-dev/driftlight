@@ -49,9 +49,6 @@ namespace Driftlight
         public void TakeDamage(float amount, Vector3 point)
         {
             if (Protected || IsDead || amount <= 0f) return;
-            if (team == Team.Player && Application.isPlaying)
-                amount *= GameState.Current.mode == GameState.Mode.Explorer ? .55f :
-                    GameState.Current.mode == GameState.Mode.Veteran ? 1.4f : 1f;
             LastDamageTime = Time.time;
 
             float absorbed = Mathf.Min(Shield, amount);

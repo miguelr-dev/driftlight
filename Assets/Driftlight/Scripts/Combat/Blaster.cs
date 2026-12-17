@@ -64,6 +64,7 @@ namespace Driftlight
 
             var projectile = Instantiate(projectilePrefab, muzzle.position, Quaternion.LookRotation(direction));
             Vector3 shooterVelocity = body ? body.linearVelocity : externalVelocity;
+            if (team == Team.Enemy) projectile.damage *= 1f + .35f * GameState.Current.Sector;
             projectile.Launch(team, transform.root, direction, shooterVelocity);
 
             Sfx.Play(team == Team.Player ? Sfx.PlayerShot : Sfx.EnemyShot, muzzle.position, volume);

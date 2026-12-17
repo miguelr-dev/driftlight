@@ -15,16 +15,13 @@ namespace Driftlight
         public static readonly Color Accent = new Color(0.373f, 0.89f, 1f, 1f);       // cyan #5fe3ff (docs/mockups style guide)
         public static readonly Color AccentDim = new Color(0.373f, 0.89f, 1f, 0.45f);
         public static readonly Color Warning = new Color(1f, 0.353f, 0.431f, 1f);     // red #ff5a6e: hull, enemies
-        public static readonly Color Amber = new Color(1f, 0.784f, 0.341f, 1f);      // amber #ffc857: salvage, upgrades
-        public static readonly Color Violet = new Color(0.773f, 0.545f, 1f, 1f);     // violet #c58bff: the signal, story
+        public static readonly Color Amber = new Color(1f, 0.784f, 0.341f, 1f);      // amber #ffc857: kills
+        public static readonly Color Violet = new Color(0.773f, 0.545f, 1f, 1f);     // violet #c58bff: armor
         public static readonly Color PanelColor = new Color(0.047f, 0.078f, 0.141f, 0.72f); // panel #0c1424 at 72%
 
         [TextArea(3, 12)]
         public string controlsText =
-            "MOUSE  steer\nLEFT CLICK  fire\nW / S  thrust / brake\nA / D  strafe\nQ / E  roll\nSPACE / CTRL  up / down\nSHIFT  boost\nHOLD F  warp (when unlocked)\nESC  settings / pause";
-        [TextArea(3, 12)]
-        public string footControlsText =
-            "MOUSE  look\nW A S D  move\nSHIFT  sprint\nSPACE  jump\nE  interact\nESC  settings / pause";
+            "MOUSE  steer\nLEFT CLICK  fire\nW / S  thrust / brake\nA / D  strafe\nQ / E  roll\nSPACE / CTRL  up / down\nSHIFT  boost\nESC  settings / pause";
         public float controlsHintSeconds = 14f;
 
         Font font;
@@ -47,12 +44,9 @@ namespace Driftlight
         Image hullFill;
         Text healthReadout;
         Text healthWarning;
-        Text repairNotice;
-        Text medKitMarker;
-        float repairNoticeTimer;
         public static readonly Color Healthy = new Color(0.35f, 1f, 0.65f);
         Image shieldFill;
-        Text salvageText;
+        Text killsText;
         RectTransform hitMarker;
         Image[] hitMarkerBars;
         float hitMarkerTimer;
@@ -61,25 +55,14 @@ namespace Driftlight
         Color damageFlashColor;
         readonly System.Collections.Generic.List<RectTransform> enemyMarkers = new System.Collections.Generic.List<RectTransform>();
 
-        // Warp section
-        RectTransform warpGroup;
-        Text warpPrompt;
-        Image warpFill;
-        WarpDrive warpDrive;
-
-        // On-foot section
-        RectTransform footGroup;
-        Text footControlsHint;
-        Text footSteeringHint, guide;
-        Image promptBack, objectiveBack;
-        public void Guide(string message) => guide.text = message;
-        Text fragmentsText;
-        Text promptText;
-        PlayerFootController footPlayer;
+        Image objectiveBack;
+        readonly Image[] waveBars = new Image[3];
+        int lastSector=-1, lastWave=-1, lastRemaining=-1;
 
         // Messages (all scenes)
         Text objectiveLabel;
         Text objectiveText;
+        Image titleBack;
         Text titleText;
         Text subtitleText;
         float titleTimer;
@@ -104,8 +87,6 @@ namespace Driftlight
             BuildMessages();
             BuildFlightHud();
             BuildCombatHud();
-            BuildWarpHud();
-            BuildFootHud();
             gameObject.AddComponent<FlightSettings>();
             gameObject.AddComponent<Campaign>().Initialize(canvas);
             hintTimer = controlsHintSeconds;
@@ -121,88 +102,21 @@ namespace Driftlight
             if (!ship) ship = ShipController.Player;
             if (ship && !shipInput) shipInput = ship.GetComponent<ShipPlayerInput>();
             if (ship && !shipHealth) shipHealth = ship.GetComponent<Health>();
-            if (ship && !warpDrive) warpDrive = ship.GetComponent<WarpDrive>();
-            if (!footPlayer) footPlayer = PlayerFootController.Player;
             UpdateMessages();
             UpdateFlightHud();
             UpdateCombatHud();
-            UpdateWarpHud();
-            UpdateFootHud();
         }
 
-        /// <summary>Shows an interaction prompt under the crosshair (null hides it).</summary>
-        public void SetPrompt(string text)
+        public void SetSector(int sector, int wave, int remaining)
         {
-            promptText.text = text ?? "";
-            promptBack.enabled = !string.IsNullOrEmpty(text);
-            if (promptBack.enabled) promptBack.rectTransform.sizeDelta = new Vector2(Mathf.Min(980, promptText.preferredWidth + 64), 62);
-        }
-
-        // ------------------------------------------------------------------ warp
-
-        void BuildWarpHud()
-        {
-            warpGroup = Rect("Warp", flightGroup, new Vector2(0.5f, 0f), new Vector2(0f, 70f), new Vector2(520f, 70f));
-            warpPrompt = Label("Warp Prompt", warpGroup, new Vector2(0.5f, 1f), Vector2.zero, new Vector2(520f, 30f), 20, TextAnchor.UpperCenter, Accent);
-            var background = Box("Warp Bar", warpGroup, new Vector2(0.5f, 0f), new Vector2(0f, 10f), new Vector2(420f, 8f), PanelColor);
-            warpFill = Box("Fill", background.rectTransform, Vector2.zero, Vector2.zero, Vector2.zero, new Color(0.75f, 0.95f, 1f, 1f));
-            var fillRect = warpFill.rectTransform;
-            fillRect.anchorMin = Vector2.zero;
-            fillRect.anchorMax = Vector2.one;
-            fillRect.sizeDelta = Vector2.zero;
-            warpGroup.gameObject.SetActive(false);
-        }
-
-        void UpdateWarpHud()
-        {
-            bool show = ship && warpDrive && warpDrive.Unlocked && !warpDrive.Engaged;
-            if (warpGroup.gameObject.activeSelf != show) warpGroup.gameObject.SetActive(show);
-            if (!show) return;
-            warpPrompt.text = warpDrive.Charge01 > 0.01f
-                ? Spaced("CHARGING WARP DRIVE")
-                : $"HOLD  [F]  TO WARP   -   {warpDrive.destinationName}";
-            SetBar(warpFill, warpDrive.Charge01);
-            float pulse = 0.75f + 0.25f * Mathf.Sin(Time.time * 4f);
-            warpPrompt.color = new Color(Accent.r, Accent.g, Accent.b, warpDrive.Charge01 > 0.01f ? 1f : pulse);
-        }
-
-        // ------------------------------------------------------------------ on foot
-
-        void BuildFootHud()
-        {
-            footGroup = Group("On Foot");
-            Box("Surface readouts", footGroup, Vector2.zero, Vector2.zero, new Vector2(0, 145), new Color(.01f,.024f,.055f,.72f))
-                .rectTransform.anchorMax = Vector2.right;
-            guide = Label("Scanner", footGroup, Vector2.zero, new Vector2(60f, 65f), new Vector2(920f, 80f), 24, TextAnchor.LowerLeft, Accent);
-            promptBack = Box("Prompt contrast", footGroup, new Vector2(.5f,.5f), new Vector2(0,-70), new Vector2(900,62), new Color(.015f,.034f,.072f,.9f));
-            promptBack.enabled = false;
-            Box("Dot", footGroup, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(5f, 5f), new Color(1f, 1f, 1f, 0.85f));
-            promptText = Label("Prompt", footGroup, new Vector2(0.5f, 0.5f), new Vector2(0f, -70f), new Vector2(900f, 40f), 26, TextAnchor.MiddleCenter, Accent);
-            Label("Fragments Label", footGroup, new Vector2(1f, 0f), new Vector2(-60f, 100f), new Vector2(400f, 24f), 18, TextAnchor.LowerRight, Accent).text = "SIGNAL FRAGMENTS";
-            fragmentsText = Label("Fragments", footGroup, new Vector2(1f, 0f), new Vector2(-60f, 50f), new Vector2(400f, 56f), 46, TextAnchor.LowerRight, Violet);
-            footControlsHint = Label("Controls", footGroup, new Vector2(1f, 1f), new Vector2(-60f, -60f), new Vector2(420f, 220f), 18, TextAnchor.UpperRight, new Color(1f, 1f, 1f, 0.8f));
-            footControlsHint.text = footControlsText;
-            footSteeringHint = Label("Planet Controls", footGroup, new Vector2(0.5f, 0f), new Vector2(0f, 22f), new Vector2(1100f, 28f), 18, TextAnchor.MiddleCenter, Accent);
-            footGroup.gameObject.SetActive(false);
-        }
-
-        void UpdateFootHud()
-        {
-            bool show = footPlayer != null && ship == null;
-            if (footGroup.gameObject.activeSelf != show) footGroup.gameObject.SetActive(show);
-            if (!show) return;
-            bool keyboardOnly = PlayerPrefs.GetInt(ShipPlayerInput.KeyboardModeKey, 0) == 1;
-            footControlsHint.text = footPlayer.jetpack
-                ? "SHIFT + W  sprint toward the edge\nHOLD SPACE  fly across\nRELEASE SPACE  land and refill\nR  scan for the next landing"
-                : keyboardOnly
-                ? "ARROWS  look\nW A S D  move\nSHIFT  sprint\nSPACE  jump\nE  interact\nM  trackpad / mouse mode\nESC  settings / pause"
-                : footControlsText;
-            footSteeringHint.text = footPlayer.jetpack
-                ? "WASD move    SHIFT sprint    HOLD SPACE jetpack    R scan    E collect    ESC settings"
-                : "WASD move    ARROWS / MOUSE look    SHIFT sprint    SPACE jump    R scan    E collect";
-            fragmentsText.text = $"{GameState.FragmentsFound} / {GameState.TotalFragments}";
-            footControlsHint.color = new Color(1f, 1f, 1f, Mathf.Clamp01(hintTimer / 2f) * 0.8f);
-            hintTimer -= Time.deltaTime;
+            if (lastSector == sector && lastWave == wave && lastRemaining == remaining) return;
+            lastSector = sector;
+            lastWave = wave;
+            lastRemaining = remaining;
+            objectiveLabel.text = $"ORBIT   0{sector+1} / 04       {GameState.Names[sector]}";
+            SetObjective($"WAVE  {wave+1} / 3      •      {remaining}  HOSTILE{(remaining == 1 ? "" : "S")}");
+            for (int i=0; i<3; i++)
+                waveBars[i].color = i < wave ? Healthy : i == wave ? Accent : AccentDim;
         }
 
         // ------------------------------------------------------------------ public API
@@ -214,7 +128,8 @@ namespace Driftlight
             objectiveLabel.enabled = show;
             objectiveBack.enabled = show;
             objectiveText.text = show ? text : "";
-            if (show) objectiveBack.rectTransform.sizeDelta = new Vector2(Mathf.Clamp(objectiveText.preferredWidth + 54f, 265f, 755f), 91f);
+            if (show) objectiveBack.rectTransform.sizeDelta = new Vector2(Mathf.Clamp(objectiveText.preferredWidth + 54f, 364f, 755f), 99f);
+            foreach (var bar in waveBars) bar.enabled = show;
         }
 
         /// <summary>Shows a big centred title and subtitle that fade out after <paramref name="seconds"/>.</summary>
@@ -250,10 +165,13 @@ namespace Driftlight
             objectiveBack = Box("Navigation", group, Vector2.up, new Vector2(36,-39), new Vector2(580,91), PanelColor);
             objectiveBack.enabled = false;
             objectiveLabel = Label("Objective Label", group, new Vector2(0f, 1f), new Vector2(60f, -56f), new Vector2(600f, 22f), 16, TextAnchor.UpperLeft, Accent);
-            objectiveLabel.text = "OBJECTIVE";
+            for (int i=0; i<3; i++)
+                waveBars[i] = Box("Wave",group,Vector2.up,new Vector2(60+106*i,-125),new Vector2(98,4),Color.clear);
+            objectiveLabel.text = "ORBIT";
             objectiveLabel.enabled = false;
             objectiveText = Label("Objective", group, new Vector2(0f, 1f), new Vector2(60f, -80f), new Vector2(700f, 60f), 26, TextAnchor.UpperLeft, Color.white);
 
+            titleBack = Box("Title contrast", group, new Vector2(.5f,1), new Vector2(0,-156), new Vector2(715,135), Color.clear);
             titleText = Label("Title", group, new Vector2(0.5f, 1f), new Vector2(0f, -170f), new Vector2(1600f, 70f), 54, TextAnchor.MiddleCenter, Accent);
             subtitleText = Label("Subtitle", group, new Vector2(0.5f, 1f), new Vector2(0f, -240f), new Vector2(1400f, 40f), 24, TextAnchor.MiddleCenter, Color.white);
             titleText.color = new Color(Accent.r, Accent.g, Accent.b, 0f);
@@ -266,6 +184,7 @@ namespace Driftlight
             titleTimer -= Time.deltaTime;
             float elapsed = titleDuration - titleTimer;
             float alpha = Mathf.Clamp01(elapsed / 0.4f) * Mathf.Clamp01(titleTimer / 0.8f);
+            titleBack.color = new Color(.01f,.025f,.05f,.62f*alpha);
             titleText.color = new Color(Accent.r, Accent.g, Accent.b, alpha);
             subtitleText.color = new Color(1f, 1f, 1f, alpha * 0.9f);
         }
@@ -283,16 +202,13 @@ namespace Driftlight
             flashRect.SetAsFirstSibling();
 
             shieldFill = Bar("SHIELDS", flightGroup, new Vector2(60f, 108f), 300f, Accent);
-            hullFill = Bar("SHIP HEALTH", flightGroup, new Vector2(60f, 166f), 420f, Healthy);
-            hullFill.rectTransform.parent.GetComponent<RectTransform>().sizeDelta = new Vector2(420f, 16f);
+            hullFill = Bar("JET HULL", flightGroup, new Vector2(60f, 166f), 420f, Healthy);
             healthReadout = Label("Health Value", flightGroup, new Vector2(0f, 0f), new Vector2(60f, 216f), new Vector2(420f, 40f), 32, TextAnchor.LowerLeft, Healthy);
             healthWarning = Label("Health Warning", flightGroup, new Vector2(0.5f, 0f), new Vector2(0f, 66f), new Vector2(700f, 32f), 22, TextAnchor.MiddleCenter, Warning);
 
-            repairNotice = Label("Repair Notice", flightGroup, new Vector2(0.5f, 0f), new Vector2(0f, 112f), new Vector2(700f, 32f), 24, TextAnchor.MiddleCenter, Healthy);
-            medKitMarker = Label("Med Kit Marker", flightGroup, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(280f, 54f), 18, TextAnchor.MiddleCenter, Healthy);
 
-            Label("Salvage Label", flightGroup, new Vector2(1f, 0f), new Vector2(-60f, 196f), new Vector2(300f, 24f), 18, TextAnchor.LowerRight, AccentDim).text = "SALVAGE";
-            salvageText = Label("Salvage", flightGroup, new Vector2(1f, 0f), new Vector2(-60f, 150f), new Vector2(300f, 46f), 36, TextAnchor.LowerRight, Amber);
+            Label("Kills Label", flightGroup, new Vector2(1f, 0f), new Vector2(-60f, 196f), new Vector2(300f, 24f), 18, TextAnchor.LowerRight, AccentDim).text = "KILLS";
+            killsText = Label("Kills", flightGroup, new Vector2(1f, 0f), new Vector2(-60f, 150f), new Vector2(300f, 46f), 36, TextAnchor.LowerRight, Amber);
 
             // Hit marker: four diagonal ticks around the crosshair.
             hitMarker = Rect("Hit Marker", flightGroup, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(60f, 60f));
@@ -329,53 +245,11 @@ namespace Driftlight
                 hullFill.color = healthColor;
                 healthReadout.color = healthColor;
                 healthReadout.text = $"{Mathf.CeilToInt(shipHealth.Hull)} / {Mathf.CeilToInt(shipHealth.maxHull)}";
-                healthWarning.text = shipHealth.IsDead ? "SHIP DESTROYED" : shipHealth.Hull01 <= 0.3f ? "CRITICAL HULL — COLLECT A GREEN MED KIT" : "";
+                healthWarning.text = shipHealth.IsDead ? "JET DOWN" : shipHealth.Hull01 <= 0.3f ? "CRITICAL HULL    /    EVADE" : "";
                 healthWarning.color = new Color(Warning.r, Warning.g, Warning.b, 0.7f + 0.3f * Mathf.Sin(Time.time * 5f));
             }
-            salvageText.text = GameState.Salvage.ToString("0000");
+            killsText.text = GameState.Current.kills.ToString("00");
             UpdateEnemyMarkers();
-            UpdateMedKitMarker();
-            repairNoticeTimer -= dt;
-            repairNotice.enabled = repairNoticeTimer > 0f;
-        }
-
-        public void ShowRepair(float amount)
-        {
-            repairNotice.text = $"+{Mathf.RoundToInt(amount)} HEALTH — MED KIT COLLECTED";
-            repairNoticeTimer = 3f;
-        }
-
-        void UpdateMedKitMarker()
-        {
-            var cam = Camera.main;
-            MedKitPickup nearest = null;
-            float distance = float.MaxValue;
-            foreach (var kit in MedKitPickup.Active)
-            {
-                float d = Vector3.Distance(ship.transform.position, kit.transform.position);
-                if (d < distance) { nearest = kit; distance = d; }
-            }
-            medKitMarker.enabled = cam && nearest;
-            if (!medKitMarker.enabled) return;
-            Vector3 screen = cam.WorldToScreenPoint(nearest.transform.position);
-            bool behind = screen.z <= 0f;
-            Vector2 centre = new Vector2(Screen.width, Screen.height) * 0.5f;
-            Vector2 direction = (Vector2)screen - centre;
-            if (behind) direction = -direction;
-            float marginX = Screen.width * 0.12f;
-            float marginY = Screen.height * 0.12f;
-            bool offscreen = behind || screen.x < marginX || screen.x > Screen.width - marginX || screen.y < marginY || screen.y > Screen.height - marginY;
-            if (offscreen)
-            {
-                if (direction.sqrMagnitude < 1f) direction = Vector2.down;
-                float scale = Mathf.Min((centre.x - marginX) / Mathf.Max(Mathf.Abs(direction.x), 0.001f),
-                    (centre.y - marginY) / Mathf.Max(Mathf.Abs(direction.y), 0.001f));
-                screen = centre + direction * scale;
-            }
-            RectTransformUtility.ScreenPointToLocalPointInRectangle(root, screen, null, out Vector2 local);
-            medKitMarker.rectTransform.anchoredPosition = local + (offscreen ? Vector2.zero : Vector2.down * 42f);
-            string hint = shipHealth && shipHealth.Hull >= shipHealth.maxHull ? "HEALTH FULL" : "FLY CLOSE TO COLLECT";
-            medKitMarker.text = $"+ MED KIT  {distance:0}m\n{hint}";
         }
 
         void UpdateEnemyMarkers()
@@ -473,9 +347,8 @@ namespace Driftlight
                 ? "ARROWS steer   J fire   W/S thrust/brake   SHIFT boost   M mouse mode   ESC settings"
                 : "MOUSE / ARROWS steer   J / LEFT CLICK fire   M keyboard mode   ESC settings";
             controlsHint.text = keyboardMode
-                ? "ARROWS  steer\nJ  fire (hold)\nW / S  thrust / brake\nA / D  strafe\nQ / E  roll\nSPACE / CTRL  up / down\nSHIFT  boost\nHOLD F  warp (when unlocked)\nM  switch to mouse steering"
+                ? "ARROWS  steer\nJ  fire (hold)\nW / S  thrust / brake\nA / D  strafe\nQ / E  roll\nSPACE / CTRL  up / down\nSHIFT  boost\nM  switch to mouse steering"
                 : controlsText;
-            if (!warpDrive) controlsHint.text = controlsHint.text.Replace("HOLD F  warp (when unlocked)\n", "");
             Vector2 stick = shipInput ? shipInput.Stick : ship.steer;
             aimCursor.anchoredPosition = stick * 150f;
             SetBar(boostFill, ship.BoostEnergy);
@@ -540,7 +413,7 @@ namespace Driftlight
         protected Image Bar(string label, Transform parent, Vector2 position, float width, Color color)
         {
             var frame = Rect(label + " Bar", parent, Vector2.zero, position, new Vector2(width, 30f));
-            Label(label + " Label", frame, new Vector2(0f, 1f), new Vector2(0f, 2f), new Vector2(width, 20f), 16, TextAnchor.LowerLeft, AccentDim).text = label;
+            Label(label + " Label", frame, new Vector2(0f, 1f), new Vector2(0f, 2f), new Vector2(width, 20f), 16, TextAnchor.LowerLeft, Accent).text = label;
             var background = Box("Background", frame, Vector2.zero, Vector2.zero, new Vector2(width, 8f), PanelColor);
             var fill = Box("Fill", background.rectTransform, Vector2.zero, Vector2.zero, Vector2.zero, color);
             var fillRect = fill.rectTransform;

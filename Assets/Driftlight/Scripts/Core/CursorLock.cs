@@ -12,7 +12,7 @@ namespace Driftlight
         void Start()
         {
             var input = ShipController.Player ? ShipController.Player.GetComponent<ShipPlayerInput>() : null;
-            bool keyboardOnly = input ? input.keyboardSteeringOnly : PlayerFootController.Player && PlayerPrefs.GetInt(ShipPlayerInput.KeyboardModeKey, 0) == 1;
+            bool keyboardOnly = input && input.keyboardSteeringOnly;
             SetLocked(lockOnStart && !keyboardOnly && !Campaign.Blocked);
         }
 
@@ -29,7 +29,7 @@ namespace Driftlight
             }
             if (FlightSettings.Instance && FlightSettings.Instance.BlocksInput) return;
             var input = ShipController.Player ? ShipController.Player.GetComponent<ShipPlayerInput>() : null;
-            bool keyboardOnly = input ? input.keyboardSteeringOnly : PlayerFootController.Player && PlayerPrefs.GetInt(ShipPlayerInput.KeyboardModeKey, 0) == 1;
+            bool keyboardOnly = input && input.keyboardSteeringOnly;
             if (keyboardOnly) return;
             if (EventSystem.current && EventSystem.current.IsPointerOverGameObject()) return;
             if (mouse != null && mouse.leftButton.wasPressedThisFrame && Cursor.lockState != CursorLockMode.Locked)

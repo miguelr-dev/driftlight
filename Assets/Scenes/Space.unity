@@ -16070,14 +16070,6 @@ PrefabInstance:
       propertyPath: streaks
       value: 
       objectReference: {fileID: 296660647}
-    - target: {fileID: 3821511226952508065, guid: e13551356e57c42a5a001ab5a6fa1594, type: 3}
-      propertyPath: unlockAfter
-      value: 
-      objectReference: {fileID: 915212719}
-    - target: {fileID: 3821511226952508065, guid: e13551356e57c42a5a001ab5a6fa1594, type: 3}
-      propertyPath: destinationMarker
-      value: 
-      objectReference: {fileID: 648150613}
     - target: {fileID: 8373197690784731182, guid: e13551356e57c42a5a001ab5a6fa1594, type: 3}
       propertyPath: m_Name
       value: Player Ship
@@ -16140,19 +16132,6 @@ MonoBehaviour:
     SPACE / CTRL  up / down
 
     SHIFT  boost
-
-    HOLD F  warp (when unlocked)
-
-    ESC  settings / pause'
-  footControlsText: 'MOUSE  look
-
-    W A S D  move
-
-    SHIFT  sprint
-
-    SPACE  jump
-
-    E  interact
 
     ESC  settings / pause'
   controlsHintSeconds: 14
@@ -17164,16 +17143,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Driftlight.EncounterDirector
   dronePrefab: {fileID: 742344319128129169, guid: 9da6a7b7b540547448d12e9bb902eb10, type: 3}
   warpInEffect: {fileID: 1572026484105024435, guid: b1bb06a69f39743569e40151ec9f42c8, type: 3}
-  waves: 0300000004000000i
-  startDelay: 6
-  timeBetweenWaves: 4
-  spawnDistance: 230
-  areaTitle: THE DRIFT
-  areaSubtitle: Outer system. The signal starts here.
-  introObjective: Fly to the signal relay
-  clearedTitle: AREA CLEAR
-  clearedSubtitle: The relay is quiet. The signal is still calling.
-  clearedObjective: Relay secured
 --- !u!114 &915212720
 MonoBehaviour:
   m_ObjectHideFlags: 0

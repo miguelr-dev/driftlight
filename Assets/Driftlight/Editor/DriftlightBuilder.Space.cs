@@ -41,7 +41,7 @@ namespace Driftlight.EditorTools
 
             var world = new GameObject("World").transform;
             BuildDeadStar(world);
-            var verdance = BuildVerdanceFromOrbit(world);
+            BuildVerdanceFromOrbit(world);
             BuildRelayStation(world);
             BuildAsteroidField(world);
 
@@ -67,9 +67,7 @@ namespace Driftlight.EditorTools
 
             // The warp drive lives on the ship prefab; scene objects are wired up on this instance.
             var warp = ship.GetComponent<WarpDrive>();
-            warp.destinationMarker = verdance;
             warp.streaks = streaks;
-            warp.unlockAfter = encounter;
             PrefabUtility.RecordPrefabInstancePropertyModifications(warp);
 
             SaveScene(scene, SpaceScenePath, 0);
@@ -116,9 +114,7 @@ namespace Driftlight.EditorTools
 
             root.AddComponent<PlayerShipDamage>().explosionPrefab = combat.bigExplosion;
 
-            var warp = root.AddComponent<WarpDrive>();
-            warp.destinationScene = "Verdance";
-            warp.destinationName = "VERDANCE";
+            root.AddComponent<WarpDrive>();
 
             return SavePrefab(root, "Player Ship");
         }

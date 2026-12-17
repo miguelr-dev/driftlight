@@ -30,13 +30,11 @@ namespace Driftlight
 
         ShipController ship;
         Blaster[] blasters;
-        WarpDrive warpDrive;
 
         void Awake()
         {
             ship = GetComponent<ShipController>();
             blasters = GetComponentsInChildren<Blaster>();
-            warpDrive = GetComponent<WarpDrive>();
             SensitivityMultiplier = Mathf.Clamp(PlayerPrefs.GetFloat(SensitivityKey, 1f), 0.25f, 4f);
             keyboardSteeringOnly = PlayerPrefs.GetInt(KeyboardModeKey, 0) == 1;
         }
@@ -79,7 +77,6 @@ namespace Driftlight
             bool fire = keyboard.jKey.isPressed || (cursorLocked && mouse != null && mouse.leftButton.isPressed);
             foreach (var blaster in blasters) blaster.triggerHeld = fire;
 
-            if (warpDrive) warpDrive.chargeHeld = keyboard.fKey.isPressed;
         }
 
         public void SetSensitivity(float value)
@@ -103,7 +100,6 @@ namespace Driftlight
             ship.thrust = ship.strafe = ship.lift = ship.roll = 0f;
             ship.boost = false;
             foreach (var blaster in blasters) blaster.triggerHeld = false;
-            if (warpDrive) warpDrive.chargeHeld = false;
         }
 
         void OnDisable()

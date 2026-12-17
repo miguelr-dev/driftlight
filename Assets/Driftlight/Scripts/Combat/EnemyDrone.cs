@@ -5,7 +5,7 @@ namespace Driftlight
 {
     /// <summary>
     /// A hostile fighter that approaches the player, breaks away after each pass and keeps apart
-    /// from other drones. Gives salvage when destroyed.
+    /// from other drones.
     /// </summary>
     [RequireComponent(typeof(Health))]
     public class EnemyDrone : MonoBehaviour
@@ -27,8 +27,7 @@ namespace Driftlight
         public float fireAngle = 20f;
         public Vector2 firstShotDelay = new Vector2(1.2f, 2.8f);
 
-        [Header("Reward and effects")]
-        public int salvageReward = 15;
+        [Header("Effects")]
         public GameObject explosionPrefab;
         public Transform visual;
         public Transform spinner;
@@ -36,7 +35,6 @@ namespace Driftlight
         public Health Health { get; private set; }
         public Vector3 Velocity { get; private set; }
 
-        public bool IsNode { get; set; }
         public bool Targetable => Health && !Health.IsDead && !Health.Protected;
         public FighterPilot Pilot { get; private set; }
         float fireReadyTime;
@@ -57,24 +55,12 @@ namespace Driftlight
             fireReadyTime = Time.time + Random.Range(firstShotDelay.x, firstShotDelay.y);
         }
 
-        Vector3 previousPosition;
-        void OnEnable()
-        {
-            previousPosition = transform.position;
-            Active.Add(this);
-        }
-
-        void LateUpdate()
-        {
-            if (!IsNode || Time.deltaTime <= 0) return;
-            Velocity = Vector3.ClampMagnitude((transform.position-previousPosition) / Time.deltaTime, 95f);
-            previousPosition = transform.position;
-        }
+        void OnEnable() => Active.Add(this);
         void OnDisable() => Active.Remove(this);
 
         void Update()
         {
-            if (IsNode || Time.timeScale == 0f) return;
+            if (Time.timeScale == 0f) return;
             float dt = Time.deltaTime;
             Vector3 desiredVelocity = Vector3.zero;
             var player = ShipController.Player;
@@ -91,7 +77,7 @@ namespace Driftlight
                 // Keep some space from other drones.
                 foreach (var other in Active)
                 {
-                    if (other == this || other.IsNode) continue;
+                    if (other == this) continue;
                     Vector3 apart = transform.position - other.transform.position;
                     float d = apart.magnitude;
                     if (d < 18f && d > 0.01f) desiredVelocity += apart / d * (18f - d) * 1.5f;
@@ -138,8 +124,6 @@ namespace Driftlight
         {
             if (explosionPrefab) Instantiate(explosionPrefab, transform.position, Quaternion.identity);
             GameState.Current.kills++;
-            GameState.AddSalvage(salvageReward);
-            if (!IsNode) MedKitPickup.Spawn(transform.position);
             Sfx.Play(Sfx.Explosion, transform.position, 1f);
             var player = ShipController.Player;
             if (player && Vector3.Distance(player.transform.position, transform.position) < 160f) ChaseCamera.Shake(0.35f);

@@ -48,8 +48,9 @@ namespace Driftlight
             Sfx.Play2D(Sfx.Explosion, 1f);
             ChaseCamera.Shake(1f);
             if (ship.visual) ship.visual.gameObject.SetActive(false);
-            Hud.Instance?.ShowTitle("SHIP DESTROYED", "Reassembling from the last signal echo...", respawnDelay);
+            Hud.Instance?.ShowTitle("SHIP DESTROYED", "Retrying this wave...", respawnDelay);
             yield return new WaitForSeconds(respawnDelay);
+            GameState.Retry();
             SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
         }
     }

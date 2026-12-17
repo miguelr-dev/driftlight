@@ -8,14 +8,5 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Space.unity
     guid: 15cf32ee5b4d54a2c836c22db0fd2670
-  - enabled: 1
-    path: Assets/Scenes/Verdance.unity
-    guid: 1c019071eea41474cafaf88997c068bf
-  - enabled: 1
-    path: Assets/Scenes/Cinder.unity
-    guid: 7d78803e4dc074ac88d4e3f38e103736
-  - enabled: 1
-    path: Assets/Scenes/Source.unity
-    guid: 7120c76d54ded48198805b043e48cbd5
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

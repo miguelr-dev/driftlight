@@ -36,8 +36,6 @@ namespace Driftlight.EditorTools
         public static void BuildAll()
         {
             BuildSpaceScene();
-            BuildVerdanceScene();
-            BuildFinalLevels();
             AssetDatabase.SaveAssets();
             Debug.Log("[DRIFTLIGHT] Build finished.");
         }
