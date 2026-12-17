@@ -31,7 +31,7 @@ namespace Driftlight
             if (level == "Space" && !GameState.Started && string.IsNullOrEmpty(DemoMode.StartScene))
             {
                 Open(Page.StartRun, "D R I F T L I G H T", "OUTER SYSTEM    /    THE DRIFT",
-                    "A signal is repeating from a silent star system.\nClear the relay and follow it home.\n\nMouse or arrows to steer     /     Hold J or click to fire\nW to thrust     /     S to brake     /     Esc for settings");
+                    "A signal is repeating from a silent star system.\nClear the relay and follow it home.\n\nTrackpad to steer     /     Hold Space to fire\nWASD to fly     /     Double-tap W to boost     /     Esc for settings");
                 ActionButton("[ENTER]    BEGIN FLIGHT", -176, Advance);
                 ActionButton("QUIT", -242, Quit);
             }

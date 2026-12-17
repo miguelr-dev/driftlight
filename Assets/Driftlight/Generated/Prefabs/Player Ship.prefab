@@ -1733,7 +1733,7 @@ MonoBehaviour:
   rollRate: 150
   turnResponse: 6
   boostDrain: 0.32
-  boostRecharge: 0.18
+  boostRecharge: 0.08
   visual: {fileID: 8999916637555945325}
   bankAngle: 28
 --- !u!114 &7376856130284002846
@@ -1789,9 +1789,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Driftlight.Health
   team: 0
   maxHull: 100
-  maxShield: 60
-  shieldRegenDelay: 3
-  shieldRegenRate: 14
+  maxShield: 50
+  shieldRegenDelay: 2.5
+  shieldRegenRate: 5
   minHull: 0
 --- !u!114 &2956423163989114193
 MonoBehaviour:

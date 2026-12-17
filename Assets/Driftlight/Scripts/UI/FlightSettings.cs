@@ -76,7 +76,7 @@ namespace Driftlight
             Label(card.transform, "0.25x   precise                                     4.00x   faster turns", new Vector2(0f, 8f), new Vector2(640f, 28f), 18, Color.white);
             var mode = Button(card.transform, "", new Vector2(0f, -64f), new Vector2(570f, 48f), ToggleMode);
             modeLabel = mode.GetComponentInChildren<Text>();
-            controlsHelp = Label(card.transform, "Arrow keys also steer. Hold J to fire without clicking.\nM switches steering mode during flight.", new Vector2(0f, -125f), new Vector2(650f, 56f), 20, Color.white);
+            controlsHelp = Label(card.transform, "Joystick: push the trackpad to turn, let go to fly straight.\nHold Space to fire. M cycles joystick / look / keyboard.", new Vector2(0f, -125f), new Vector2(650f, 56f), 20, Color.white);
             Button(card.transform, "RESET", new Vector2(-152f, -204f), new Vector2(230f, 48f), ResetSettings);
             Button(card.transform, "RESUME", new Vector2(152f, -204f), new Vector2(230f, 48f), Toggle);
             panel.SetActive(false);
@@ -117,17 +117,31 @@ namespace Driftlight
 
         void ToggleMode()
         {
-            bool keyboardOnly = Input ? Input.keyboardSteeringOnly : PlayerPrefs.GetInt(ShipPlayerInput.KeyboardModeKey, 0) == 1;
-            if (Input) Input.SetKeyboardMode(!keyboardOnly);
-            else PlayerPrefs.SetInt(ShipPlayerInput.KeyboardModeKey, keyboardOnly ? 0 : 1);
+            if (Input)
+            {
+                Input.CycleMode();
+            }
+            else
+            {
+                bool keyboardOnly = PlayerPrefs.GetInt(ShipPlayerInput.KeyboardModeKey, 0) == 1;
+                PlayerPrefs.SetInt(ShipPlayerInput.KeyboardModeKey, keyboardOnly ? 0 : 1);
+            }
             Refresh();
         }
 
         void ResetSettings()
         {
             SetSensitivity(1f);
-            if (Input) Input.SetKeyboardMode(false);
-            else PlayerPrefs.SetInt(ShipPlayerInput.KeyboardModeKey, 0);
+            if (Input)
+            {
+                Input.SetKeyboardMode(false);
+                Input.SetJoystickMode(true);
+            }
+            else
+            {
+                PlayerPrefs.SetInt(ShipPlayerInput.KeyboardModeKey, 0);
+                PlayerPrefs.SetInt(ShipPlayerInput.JoystickModeKey, 1);
+            }
             Refresh();
         }
 
@@ -137,12 +151,14 @@ namespace Driftlight
                 ? "Sprint with Shift + W. Hold Space to fly. Land to refill.\nR scans for the next landing. E collects the fragment."
                 : PlayerFootController.Player && !Input
                 ? "WASD move. Arrow keys or trackpad look. E collect.\nM switches control mode. Shift sprint. Space jump."
-                : "Arrow keys also steer. Hold J to fire without clicking.\nM switches steering mode during flight.";
+                : "Joystick: push the trackpad to turn, let go to fly straight.\nSpace fires, double-tap W boosts. M cycles joystick / look / keyboard.";
             float value = Input ? Input.SensitivityMultiplier : PlayerPrefs.GetFloat(ShipPlayerInput.SensitivityKey, 1f);
             sensitivity.SetValueWithoutNotify(value);
             sensitivityValue.text = $"TRACKPAD / MOUSE SENSITIVITY   {value:0.00}x";
             bool keyboardOnly = Input ? Input.keyboardSteeringOnly : PlayerPrefs.GetInt(ShipPlayerInput.KeyboardModeKey, 0) == 1;
-            modeLabel.text = keyboardOnly ? "STEERING: KEYBOARD ONLY   (click to change)" : "STEERING: TRACKPAD / MOUSE   (click to change)";
+            modeLabel.text = Input
+                ? $"STEERING: {Input.ModeName}   (click to change)"
+                : keyboardOnly ? "LOOK: KEYBOARD ONLY   (click to change)" : "LOOK: TRACKPAD / MOUSE   (click to change)";
         }
 
         void OnDestroy()

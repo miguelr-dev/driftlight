@@ -30,6 +30,12 @@ namespace Driftlight
         void Update()
         {
             if (!ship) return;
+            if (block == null) block = new MaterialPropertyBlock(); // survives a script reload during Play
+            if (trailWidths == null || trailWidths.Length != trails.Length)
+            {
+                trailWidths = new float[trails.Length];
+                for (int i = 0; i < trails.Length; i++) trailWidths[i] = trails[i] ? trails[i].widthMultiplier : 1f;
+            }
             float forward01 = Mathf.Clamp01(ship.ForwardSpeed / Mathf.Max(1f, ship.cruiseSpeed));
             float target = Mathf.Lerp(idleLevel, 1f, forward01) * (ship.IsBoosting ? boostMultiplier : 1f);
             level = Mathf.Lerp(level, target, 1f - Mathf.Exp(-8f * Time.deltaTime));

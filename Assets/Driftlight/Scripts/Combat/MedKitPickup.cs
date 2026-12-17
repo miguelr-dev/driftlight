@@ -7,7 +7,7 @@ namespace Driftlight
     public class MedKitPickup : MonoBehaviour
     {
         public static readonly List<MedKitPickup> Active = new List<MedKitPickup>();
-        public const float RepairAmount = 35f;
+        public const float RepairAmount = 25f;
         const float CollectRadius = 7f;
         const float MagnetRadius = 22f;
         const float Lifetime = 90f;

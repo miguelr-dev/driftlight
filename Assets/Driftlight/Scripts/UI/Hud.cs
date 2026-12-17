@@ -21,7 +21,7 @@ namespace Driftlight
 
         [TextArea(3, 12)]
         public string controlsText =
-            "MOUSE  steer\nLEFT CLICK  fire\nW / S  thrust / brake\nA / D  strafe\nQ / E  roll\nSPACE / CTRL  up / down\nSHIFT  boost\nHOLD F  warp (when unlocked)\nESC  settings / pause";
+            "TRACKPAD  steer (let go to fly straight)\nSPACE  fire (or click)\nW / S  thrust / brake\nDOUBLE-TAP W  boost\nA / D  strafe\nQ / E  roll\nR / C  up / down\nHOLD F  warp (when unlocked)\nESC  settings / pause";
         [TextArea(3, 12)]
         public string footControlsText =
             "MOUSE  look\nW A S D  move\nSHIFT  sprint\nSPACE  jump\nE  interact\nESC  settings / pause";
@@ -46,6 +46,8 @@ namespace Driftlight
         // Combat section
         Image hullFill;
         Text healthReadout;
+        Text shieldLabel;
+        bool wasRecharging;
         Text healthWarning;
         Text repairNotice;
         Text medKitMarker;
@@ -139,7 +141,7 @@ namespace Driftlight
 
         void BuildWarpHud()
         {
-            warpGroup = Rect("Warp", flightGroup, new Vector2(0.5f, 0f), new Vector2(0f, 70f), new Vector2(520f, 70f));
+            warpGroup = Rect("Warp", flightGroup, new Vector2(0.5f, 0f), new Vector2(0f, 58f), new Vector2(520f, 70f));
             warpPrompt = Label("Warp Prompt", warpGroup, new Vector2(0.5f, 1f), Vector2.zero, new Vector2(520f, 30f), 20, TextAnchor.UpperCenter, Accent);
             var background = Box("Warp Bar", warpGroup, new Vector2(0.5f, 0f), new Vector2(0f, 10f), new Vector2(420f, 8f), PanelColor);
             warpFill = Box("Fill", background.rectTransform, Vector2.zero, Vector2.zero, Vector2.zero, new Color(0.75f, 0.95f, 1f, 1f));
@@ -272,12 +274,13 @@ namespace Driftlight
             flashRect.SetAsFirstSibling();
 
             shieldFill = Bar("SHIELDS", flightGroup, new Vector2(60f, 108f), 300f, Accent);
+            shieldLabel = shieldFill.rectTransform.parent.parent.Find("SHIELDS Label").GetComponent<Text>();
             hullFill = Bar("SHIP HEALTH", flightGroup, new Vector2(60f, 166f), 420f, Healthy);
             hullFill.rectTransform.parent.GetComponent<RectTransform>().sizeDelta = new Vector2(420f, 16f);
             healthReadout = Label("Health Value", flightGroup, new Vector2(0f, 0f), new Vector2(60f, 216f), new Vector2(420f, 40f), 32, TextAnchor.LowerLeft, Healthy);
-            healthWarning = Label("Health Warning", flightGroup, new Vector2(0.5f, 0f), new Vector2(0f, 66f), new Vector2(700f, 32f), 22, TextAnchor.MiddleCenter, Warning);
+            healthWarning = Label("Health Warning", flightGroup, new Vector2(0.5f, 0f), new Vector2(0f, 140f), new Vector2(700f, 32f), 22, TextAnchor.MiddleCenter, Warning);
 
-            repairNotice = Label("Repair Notice", flightGroup, new Vector2(0.5f, 0f), new Vector2(0f, 112f), new Vector2(700f, 32f), 24, TextAnchor.MiddleCenter, Healthy);
+            repairNotice = Label("Repair Notice", flightGroup, new Vector2(0.5f, 0f), new Vector2(0f, 180f), new Vector2(700f, 32f), 24, TextAnchor.MiddleCenter, Healthy);
             medKitMarker = Label("Med Kit Marker", flightGroup, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(280f, 54f), 18, TextAnchor.MiddleCenter, Healthy);
 
             Label("Salvage Label", flightGroup, new Vector2(1f, 0f), new Vector2(-60f, 196f), new Vector2(300f, 24f), 18, TextAnchor.LowerRight, AccentDim).text = "SALVAGE";
@@ -314,6 +317,16 @@ namespace Driftlight
             {
                 SetBar(hullFill, shipHealth.Hull01);
                 SetBar(shieldFill, shipHealth.Shield01);
+                bool recharging = shipHealth.IsRecharging;
+                if (recharging && !wasRecharging) Sfx.Play2D(Sfx.WarpCharge, 0.3f); // rising tone as shields come back
+                wasRecharging = recharging;
+                bool down = shipHealth.maxShield > 0f && shipHealth.Shield <= 0.01f && !recharging;
+                if (shieldLabel)
+                {
+                    shieldLabel.text = recharging ? "SHIELDS  RECHARGING" : down ? "SHIELDS DOWN" : "SHIELDS";
+                    shieldLabel.color = down ? new Color(Warning.r, Warning.g, Warning.b, 0.7f + 0.3f * Mathf.Sin(Time.time * 8f))
+                        : recharging ? Accent : AccentDim;
+                }
                 Color healthColor = shipHealth.Hull01 <= 0.3f ? Warning : shipHealth.Hull01 <= 0.6f ? Amber : Healthy;
                 hullFill.color = healthColor;
                 healthReadout.color = healthColor;
@@ -459,10 +472,10 @@ namespace Driftlight
 
             bool keyboardMode = shipInput && shipInput.keyboardSteeringOnly;
             steeringHint.text = keyboardMode
-                ? "ARROWS steer   J fire   W/S thrust/brake   SHIFT boost   M mouse mode   ESC settings"
-                : "MOUSE / ARROWS steer   J / LEFT CLICK fire   M keyboard mode   ESC settings";
+                ? "ARROWS steer   SPACE fire   W/S thrust/brake   DOUBLE-TAP W boost   M change steering   ESC settings"
+                : "TRACKPAD steer   SPACE fire   WASD move   DOUBLE-TAP W boost   M change steering   ESC settings";
             controlsHint.text = keyboardMode
-                ? "ARROWS  steer\nJ  fire (hold)\nW / S  thrust / brake\nA / D  strafe\nQ / E  roll\nSPACE / CTRL  up / down\nSHIFT  boost\nHOLD F  warp (when unlocked)\nM  switch to mouse steering"
+                ? "ARROWS  steer\nSPACE  fire (hold)\nW / S  thrust / brake\nA / D  strafe\nQ / E  roll\nR / C  up / down\nDOUBLE-TAP W  boost\nHOLD F  warp (when unlocked)\nM  change steering"
                 : controlsText;
             if (!warpDrive) controlsHint.text = controlsHint.text.Replace("HOLD F  warp (when unlocked)\n", "");
             Vector2 stick = shipInput ? shipInput.Stick : ship.steer;
@@ -529,7 +542,8 @@ namespace Driftlight
         protected Image Bar(string label, Transform parent, Vector2 position, float width, Color color)
         {
             var frame = Rect(label + " Bar", parent, Vector2.zero, position, new Vector2(width, 30f));
-            Label(label + " Label", frame, new Vector2(0f, 1f), new Vector2(0f, 2f), new Vector2(width, 20f), 16, TextAnchor.LowerLeft, AccentDim).text = label;
+            var title = Label(label + " Label", frame, Vector2.zero, new Vector2(0f, 12f), new Vector2(width, 20f), 16, TextAnchor.LowerLeft, AccentDim);
+            title.text = label; // sits just above the 8 px bar, never on top of it
             var background = Box("Background", frame, Vector2.zero, Vector2.zero, new Vector2(width, 8f), PanelColor);
             var fill = Box("Fill", background.rectTransform, Vector2.zero, Vector2.zero, Vector2.zero, color);
             var fillRect = fill.rectTransform;
