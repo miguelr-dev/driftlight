@@ -33,7 +33,9 @@ namespace Driftlight
         [Header("Boost")]
         [Tooltip("Boost energy used per second (full tank = 1).")]
         public float boostDrain = 0.32f;
-        public float boostRecharge = 0.18f;
+        public float boostRecharge = 0.08f;
+        [Tooltip("Seconds after boosting stops before the boost bar starts refilling.")]
+        public float boostRechargeDelay = 1.5f;
 
         [Header("Visuals")]
         [Tooltip("Child holding the model; it banks into turns without affecting physics.")]
@@ -47,6 +49,11 @@ namespace Driftlight
         [NonSerialized] public float lift;
         [NonSerialized] public float roll;      // positive = roll right
         [NonSerialized] public bool boost;
+        /// <summary>
+        /// Mouse/trackpad look in degrees (x = yaw right, y = pitch up). Add to it every frame; the ship
+        /// turns by exactly that much, like a first-person camera, and stops when the pointer stops.
+        /// </summary>
+        [NonSerialized] public Vector2 lookDegrees;
 
         /// <summary>When false the ship ignores its inputs (cutscenes, warp, death).</summary>
         public bool ControlsEnabled { get; set; } = true;
@@ -64,6 +71,8 @@ namespace Driftlight
 
         Rigidbody body;
         Vector3 angularRate;
+        float lookYawRate;
+        float lastBoostTime = -999f;
         float visualBank;
 
         void Awake()
@@ -74,7 +83,11 @@ namespace Driftlight
             body.angularDamping = 3f;
             body.interpolation = RigidbodyInterpolation.Interpolate;
             body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
-            if (isPlayer) Player = this;
+            if (isPlayer)
+            {
+                Player = this;
+                if (!GetComponent<BoostEffects>()) gameObject.AddComponent<BoostEffects>();
+            }
         }
 
         void OnDestroy()
@@ -93,6 +106,13 @@ namespace Driftlight
             Vector3 targetRate = new Vector3(-s.y * pitchRate, s.x * yawRate, -r * rollRate);
             angularRate = Vector3.Lerp(angularRate, targetRate, 1f - Mathf.Exp(-turnResponse * dt));
             Quaternion rotation = body.rotation * Quaternion.Euler(angularRate * dt);
+
+            // Pointer look: turn by exactly what the mouse/trackpad moved since the last physics step.
+            if (controls && lookDegrees != Vector2.zero)
+                rotation *= Quaternion.Euler(-lookDegrees.y, lookDegrees.x, 0f);
+            lookYawRate = Mathf.Lerp(lookYawRate, controls ? lookDegrees.x / dt : 0f, 0.3f);
+            lookDegrees = Vector2.zero;
+
             if (alignDirection.HasValue && alignDirection.Value.sqrMagnitude > 0.001f)
             {
                 Quaternion target = Quaternion.LookRotation(alignDirection.Value, rotation * Vector3.up);
@@ -102,7 +122,9 @@ namespace Driftlight
 
             // Boost: drains while held, recharges otherwise.
             IsBoosting = controls && boost && thrust > 0.1f && BoostEnergy > 0.02f;
-            BoostEnergy = Mathf.Clamp01(BoostEnergy + (IsBoosting ? -boostDrain : boostRecharge) * dt);
+            if (IsBoosting) lastBoostTime = Time.time;
+            float refill = Time.time - lastBoostTime > boostRechargeDelay ? boostRecharge : 0f;
+            BoostEnergy = Mathf.Clamp01(BoostEnergy + (IsBoosting ? -boostDrain : refill) * dt);
 
             // Translation: ease the velocity toward what the inputs ask for.
             Vector3 targetVelocity;
@@ -130,7 +152,8 @@ namespace Driftlight
         {
             if (!visual) return;
             // Bank into turns and strafes (visual only).
-            float targetBank = -(angularRate.y / Mathf.Max(1f, yawRate)) * bankAngle;
+            float yawTurn = Mathf.Clamp((angularRate.y + lookYawRate) / Mathf.Max(1f, yawRate), -1f, 1f);
+            float targetBank = -yawTurn * bankAngle;
             if (ControlsEnabled) targetBank -= Mathf.Clamp(strafe, -1f, 1f) * bankAngle * 0.5f;
             visualBank = Mathf.Lerp(visualBank, targetBank, 1f - Mathf.Exp(-5f * Time.deltaTime));
             visual.localRotation = Quaternion.Euler(0f, 0f, visualBank);

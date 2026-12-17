@@ -99,9 +99,9 @@ namespace Driftlight.EditorTools
             var health = root.AddComponent<Health>();
             health.team = Team.Player;
             health.maxHull = 100f;
-            health.maxShield = 60f;
-            health.shieldRegenDelay = 3f;
-            health.shieldRegenRate = 14f;
+            health.maxShield = 50f;
+            health.shieldRegenDelay = 2.5f; // Halo-style: shields wait for a short lull in fire...
+            health.shieldRegenRate = 5f;    // ...then refill slowly, about 9 seconds from empty
 
             var blaster = root.AddComponent<Blaster>();
             blaster.projectilePrefab = combat.playerBolt;

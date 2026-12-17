@@ -27,6 +27,8 @@ namespace Driftlight
         public bool IsDead { get; private set; }
         public float Hull01 => maxHull > 0f ? Hull / maxHull : 0f;
         public float Shield01 => maxShield > 0f ? Shield / maxShield : 0f;
+        /// <summary>True while shields are refilling (only after shieldRegenDelay seconds without a hit).</summary>
+        public bool IsRecharging => !IsDead && maxShield > 0f && Shield < maxShield && Time.time - LastDamageTime > shieldRegenDelay;
         public float LastDamageTime { get; private set; } = -999f;
 
         /// <summary>Damage amount and world position of the hit.</summary>

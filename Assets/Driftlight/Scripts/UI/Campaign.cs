@@ -46,7 +46,7 @@ namespace Driftlight
             if (saved != null)
                 Action(t,$"[C]     CONTINUE    /    {GameState.Names[saved.Sector]}    /    WAVE {saved.Wave+1}",-194,Resume,Hud.Violet);
             else Label(t,"Automatic jump after each third wave",-194,20,Color.white);
-            Label(t,"Mouse or arrows to steer     /     W to thrust     /     J or click to fire",-268,20,Color.white);
+            Label(t,"Trackpad to steer     /     W to fly, double-tap to boost     /     Space to fire",-268,20,Color.white);
             Label(t,"Esc to pause",-306,20,Color.white);
             soundLabel = ui.Button(t,GameAudio.Label,new Vector2(193,-366),new Vector2(310,44),GameAudio.Toggle).GetComponentInChildren<Text>();
             ui.Button(t,"QUIT",new Vector2(-276,-366),new Vector2(150,44),Quit);
