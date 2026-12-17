@@ -1844,11 +1844,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3e0754aa4a9a443e7b8ea3e23bf5e757, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Driftlight.WarpDrive
-  destinationScene: Verdance
-  destinationName: VERDANCE
-  destinationMarker: {fileID: 0}
-  unlockAfter: {fileID: 0}
-  chargeTime: 1.8
   tunnelTime: 2.4
   warpSpeed: 2500
   streaks: {fileID: 0}

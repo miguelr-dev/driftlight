@@ -14,7 +14,7 @@ namespace Driftlight
         internal GameObject SettingsButton { get; private set; }
         GameObject panel;
         Slider sensitivity;
-        Text sensitivityValue, modeLabel, controlsHelp;
+        Text sensitivityValue, modeLabel, controlsHelp, soundLabel;
         Font font;
         float previousTimeScale;
         CursorLockMode previousCursorMode;
@@ -36,6 +36,7 @@ namespace Driftlight
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);
             scaler.matchWidthOrHeight = 0.5f;
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
             if (!FindAnyObjectByType<EventSystem>())
             {
                 var events = new GameObject("Settings Event System", typeof(EventSystem), typeof(InputSystemUIInputModule));
@@ -53,7 +54,8 @@ namespace Driftlight
             dimmer.rectTransform.anchorMin = Vector2.zero;
             dimmer.rectTransform.anchorMax = Vector2.one;
             panel = dimmer.gameObject;
-            var card = Image(panel.transform, "Settings Card", Vector2.zero, new Vector2(720f, 520f), new Color(0.035f, 0.065f, 0.11f, 1f));
+            var card = Image(panel.transform, "Settings Card", Vector2.zero, new Vector2(720f, 696f), new Color(0.035f, 0.065f, 0.11f, 1f));
+            soundLabel = Button(card.transform, GameAudio.Label, new Vector2(0,282), new Vector2(400,48), GameAudio.Toggle).GetComponentInChildren<Text>();
             Label(card.transform, "CONTROL SETTINGS", new Vector2(0f, 202f), new Vector2(640f, 50f), 32, Hud.Accent);
             Label(card.transform, "Adjust your controls. The game is paused.", new Vector2(0f, 156f), new Vector2(640f, 30f), 20, Color.white);
             sensitivityValue = Label(card.transform, "", new Vector2(0f, 95f), new Vector2(640f, 40f), 24, Hud.Accent);
@@ -79,7 +81,19 @@ namespace Driftlight
             controlsHelp = Label(card.transform, "Joystick: push the trackpad to turn, let go to fly straight.\nHold Space to fire. M cycles joystick / look / keyboard.", new Vector2(0f, -125f), new Vector2(650f, 56f), 20, Color.white);
             Button(card.transform, "RESET", new Vector2(-152f, -204f), new Vector2(230f, 48f), ResetSettings);
             Button(card.transform, "RESUME", new Vector2(152f, -204f), new Vector2(230f, 48f), Toggle);
+            Button(card.transform, "HANGAR    /    KEEP LAST CHECKPOINT", new Vector2(0,-267), new Vector2(560,44), () =>
+            {
+                if (!IsOpen) return;
+                Toggle();
+                GameState.ReturnToMenu();
+                UnityEngine.SceneManagement.SceneManager.LoadScene("Space");
+            });
             panel.SetActive(false);
+        }
+
+        void Update()
+        {
+            if (IsOpen && soundLabel) soundLabel.text = GameAudio.Label;
         }
 
         public void Toggle()
@@ -103,7 +117,7 @@ namespace Driftlight
                 Time.timeScale = previousTimeScale;
                 PlayerPrefs.Save();
                 bool keyboardOnly = Input ? Input.keyboardSteeringOnly : PlayerPrefs.GetInt(ShipPlayerInput.KeyboardModeKey, 0) == 1;
-                CursorLock.SetLocked(PlayerFootController.Player || Input ? !keyboardOnly : previousCursorMode == CursorLockMode.Locked);
+                CursorLock.SetLocked(Input ? !keyboardOnly : previousCursorMode == CursorLockMode.Locked);
                 EventSystem.current?.SetSelectedGameObject(null);
             }
         }
@@ -147,11 +161,7 @@ namespace Driftlight
 
         void Refresh()
         {
-            controlsHelp.text = PlayerFootController.Player && PlayerFootController.Player.jetpack
-                ? "Sprint with Shift + W. Hold Space to fly. Land to refill.\nR scans for the next landing. E collects the fragment."
-                : PlayerFootController.Player && !Input
-                ? "WASD move. Arrow keys or trackpad look. E collect.\nM switches control mode. Shift sprint. Space jump."
-                : "Joystick: push the trackpad to turn, let go to fly straight.\nSpace fires, double-tap W boosts. M cycles joystick / look / keyboard.";
+            controlsHelp.text = "Joystick: push the trackpad to turn, let go to fly straight.\nSpace fires, double-tap W boosts. M cycles joystick / look / keyboard.";
             float value = Input ? Input.SensitivityMultiplier : PlayerPrefs.GetFloat(ShipPlayerInput.SensitivityKey, 1f);
             sensitivity.SetValueWithoutNotify(value);
             sensitivityValue.text = $"TRACKPAD / MOUSE SENSITIVITY   {value:0.00}x";

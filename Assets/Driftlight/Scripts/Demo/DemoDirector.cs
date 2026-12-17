@@ -3,163 +3,98 @@ using UnityEngine.SceneManagement;
 
 namespace Driftlight
 {
-    /// <summary>Runs the playable campaign, including the menus and replay.</summary>
-    public class DemoDirector : MonoBehaviour
+    // Exercise the same checkpoints, flight physics, crosshair aiming and damage as the game.
+    public sealed class DemoDirector : MonoBehaviour
     {
         float elapsed, onPage;
         Campaign.Page lastPage;
-        bool replay, jumped;
-        int transitions;
-        bool testedFall, waitingForRespawn, testedDeath;
-        int salvageBeforeDeath;
-        SurfaceGuide guide;
-        float nextReport = 5f;
+        bool replay, forcedLoss, checkedLoss, resumed;
+        int observed, sectorLoads;
+        EncounterDirector field;
 
-        void OnEnable() => SceneManager.sceneLoaded += OnSceneLoaded;
-        void OnDisable() => SceneManager.sceneLoaded -= OnSceneLoaded;
+        void OnEnable() => SceneManager.sceneLoaded += Loaded;
+        void OnDisable() => SceneManager.sceneLoaded -= Loaded;
 
-        void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+        void Loaded(Scene scene, LoadSceneMode mode)
         {
-            Debug.Log($"[DEMO] Scene loaded: {scene.name}");
-            if (!string.IsNullOrEmpty(DemoMode.StartScene) && !jumped)
-            {
-                jumped = true;
-                if (scene.name != DemoMode.StartScene)
-                {
-                    SceneManager.LoadScene(DemoMode.StartScene);
-                    return;
-                }
-            }
-            onPage = 0f;
+            if (!GameAudio.Muted) { Finish(false,"gameplay was not muted"); return; }
+            Debug.Log("[TEST] Master output muted");
+            var ship = ShipController.Player;
+            field = FindAnyObjectByType<EncounterDirector>();
+            if (scene.name != "Space" || !ship || !field) { Finish(false,"non-flight scene"); return; }
             if (replay)
             {
-                bool reset = scene.name == "Space" && GameState.FragmentsFound == 0 && GameState.Salvage == 0
-                    && GameState.Rank(GameState.Upgrade.Blasters) == 0 && GameState.Rank(GameState.Upgrade.Shields) == 0
-                    && Time.timeScale > 0f && !Campaign.Blocked;
-                Finish(reset, "replay reset");
+                if (DemoMode.SaveTest) GameState.ClearSave();
+                Finish(GameState.Current.cleared==0 && GameState.Current.kills==0 && Time.timeScale>0 && !Campaign.Blocked,"replay reset");
                 return;
             }
-            if (waitingForRespawn)
+            ship.GetComponent<ShipPlayerInput>().enabled=false;
+            ship.gameObject.AddComponent<ShipAutopilot>();
+            var cursor=FindAnyObjectByType<CursorLock>();
+            if (cursor) cursor.enabled=false;
+            var run = GameState.Current;
+            if (run.cleared!=observed || run.kills!=GameState.ClearedKills(observed)) { Finish(false,"invalid checkpoint"); return; }
+            if (forcedLoss && !checkedLoss)
             {
-                waitingForRespawn = false;
-                if (scene.name != "Source" || GameState.FragmentsFound != 2 || GameState.Salvage != salvageBeforeDeath)
-                {
-                    Finish(false, "lost progress on boss retry");
-                    return;
-                }
-                testedDeath = true;
-                Debug.Log("[DEMO] Source checkpoint restored");
+                checkedLoss = run.cleared==4 && run.retries>=1;
+                if (!checkedLoss) { Finish(false,"wrong retry"); return; }
+                Debug.Log("[TEST] Restored orbit 2 wave 2 after loss");
             }
-            else if (DemoMode.Verify && string.IsNullOrEmpty(DemoMode.StartScene))
-            {
-                string[] route = { "Space", "Verdance", "Cinder", "Source" };
-                if (transitions >= route.Length || scene.name != route[transitions++])
-                {
-                    Finish(false, "unexpected scene or player death");
-                    return;
-                }
-            }
-
-            var cursor = FindAnyObjectByType<CursorLock>();
-            if (cursor) cursor.enabled = false;
-
-            var ship = FindAnyObjectByType<ShipController>();
-            if (ship)
-            {
-                var input = ship.GetComponent<ShipPlayerInput>();
-                if (input) input.enabled = false;
-                if (!ship.GetComponent<ShipAutopilot>()) ship.gameObject.AddComponent<ShipAutopilot>();
-                var health = ship.GetComponent<Health>();
-                if (health && !DemoMode.Verify) health.minHull = 30f;
-            }
-
-            var walker = FindAnyObjectByType<PlayerFootController>();
-            if (walker)
-            {
-                var input = walker.GetComponent<PlayerFootInput>();
-                if (input) input.enabled = false;
-                if (!walker.GetComponent<FootAutopilot>()) walker.gameObject.AddComponent<FootAutopilot>();
-            }
+            if (run.Sector==sectorLoads) sectorLoads++;
+            else if (run.Sector!=sectorLoads-1) Finish(false,"unexpected orbit");
         }
 
         void Update()
         {
-            float step = DemoMode.Verify ? Time.captureDeltaTime : Time.unscaledDeltaTime;
-            elapsed += step;
-            if (elapsed > 600f || (DemoMode.Verify && Time.frameCount > 42000)) { Finish(false, "timeout"); return; }
-            if (DemoMode.Recovery) CheckRecovery();
-            if (elapsed > nextReport)
+            float step=DemoMode.Verify ? Time.captureDeltaTime : Time.unscaledDeltaTime;
+            elapsed+=step;
+            if (elapsed>2400) { Finish(false,"timeout"); return; }
+            var run=GameState.Current;
+            if (run.cleared!=observed)
             {
-                nextReport += 5f;
-                if (!guide) guide = FindAnyObjectByType<SurfaceGuide>();
-                var walker = PlayerFootController.Player;
-                if (walker && guide)
-                    Debug.Log($"[DEMO] position={walker.transform.position} grounded={walker.IsGrounded} checkpoint={guide.Checkpoint} rescues={guide.Rescues}");
+                if (run.cleared!=observed+1 || run.kills!=GameState.ClearedKills(run.cleared) || EnemyDrone.Active.Count!=0)
+                { Finish(false,"wave skipped"); return; }
+                observed=run.cleared;
+                if (DemoMode.Test=="-verifySave" && observed==7)
+                { Finish(GameState.ReadSave()?.cleared==7,"saved orbit 3 wave 2"); return; }
             }
-
-            var campaign = Campaign.Instance;
-            if (!campaign) return;
-            if (campaign.Current != lastPage) { lastPage = campaign.Current; onPage = 0f; }
-            onPage += step;
-            if (onPage < (DemoMode.Verify ? 0.35f : lastPage == Campaign.Page.Log ? 15f : 4f)) return;
-            switch (lastPage)
+            if (DemoMode.Test=="-verifyRecovery" && !forcedLoss && run.cleared==4 && field.Fighting && run.kills>GameState.ClearedKills(4))
             {
-                case Campaign.Page.StartRun:
-                case Campaign.Page.Log:
-                    campaign.Advance();
-                    break;
-                case Campaign.Page.Outfit:
-                    if (GameState.Salvage >= GameState.UpgradeCost)
-                        campaign.Choose(GameState.FragmentsFound == 1 ? GameState.Upgrade.Shields : GameState.Upgrade.Blasters);
-                    else campaign.Advance();
-                    break;
-                case Campaign.Page.Ending:
-                    if (DemoMode.Recovery && (!testedFall || !testedDeath)) { Finish(false, "missing retry"); return; }
-                    if (GameState.FragmentsFound != 3) { Finish(false, "incomplete fragments"); return; }
-                    if (!DemoMode.Verify) { Finish(true, "ending"); return; }
-                    replay = true;
-                    campaign.Advance();
-                    break;
+                forcedLoss=true;
+                var ship=ShipController.Player;
+                ship.GetComponent<Health>().TakeDamage(10000,ship.transform.position);
+            }
+            var menu=Campaign.Instance;
+            if (!menu) return;
+            if (menu.Current!=lastPage) { lastPage=menu.Current; onPage=0; }
+            onPage+=step;
+            if (onPage < (DemoMode.CaptureFolder != null ? 3f : DemoMode.Verify ? .45f : 4)) return;
+            if (lastPage==Campaign.Page.StartRun)
+            {
+                if (DemoMode.Test=="-verifyResume" && !resumed)
+                {
+                    if (GameState.ReadSave()?.cleared!=7) { Finish(false,"missing save"); return; }
+                    observed=7; sectorLoads=2; resumed=true;
+                    menu.Resume();
+                }
+                else menu.Advance();
+            }
+            if (lastPage==Campaign.Page.Ending && !replay)
+            {
+                if (observed!=12 || run.kills!=54 || sectorLoads!=4 || (DemoMode.Test=="-verifyRecovery" && !checkedLoss)
+                    || (DemoMode.SaveTest && GameState.ReadSave()!=null)) { Finish(false,"incomplete run"); return; }
+                Debug.Log($"[TEST] Verified 12 waves, 54 fighters, {run.retries} retries");
+                replay=true;
+                menu.Advance();
             }
         }
 
-        // Force one missed jump and one ship loss, then resume using normal movement.
-        void CheckRecovery()
+        void Finish(bool success,string message)
         {
-            if (guide && guide.IsForge && guide.Checkpoint == 2 && !testedFall)
-            {
-                if (guide.Rescues == 0)
-                {
-                    var player = PlayerFootController.Player;
-                    player.move = Vector2.zero;
-                    player.ReturnTo(guide.landings[2].position + Vector3.down * 7, guide.Target);
-                }
-                else
-                {
-                    testedFall = Vector3.Distance(PlayerFootController.Player.transform.position, guide.landings[2].position) < 1f;
-                    if (!testedFall) Finish(false, "missed Cinder checkpoint");
-                    else Debug.Log("[DEMO] Cinder checkpoint restored");
-                }
-            }
-            if (testedDeath || waitingForRespawn || !ShipController.Player || GameState.FragmentsFound != 2 || Time.timeSinceLevelLoad < 2) return;
-            var ship = ShipController.Player;
-            var health = ship.GetComponent<Health>();
-            if (health.maxShield != 100f || ship.GetComponent<Blaster>().fireRate <= 9f)
-            {
-                Finish(false, "upgrades missing at Source");
-                return;
-            }
-            waitingForRespawn = true;
-            salvageBeforeDeath = GameState.Salvage;
-            health.TakeDamage(9999f, ship.transform.position);
-        }
-
-        void Finish(bool success, string stage)
-        {
-            if (success) Debug.Log($"[DEMO] PASS: {stage} after {elapsed:0.0}s");
-            else Debug.LogError($"[DEMO] FAIL: {stage} after {elapsed:0.0}s");
-            enabled = false;
-            Application.Quit(success ? 0 : 1);
+            if (success) Debug.Log($"[TEST] PASS {message} after {elapsed:0.0}s");
+            else Debug.LogError($"[TEST] FAIL {message} after {elapsed:0.0}s");
+            enabled=false;
+            Application.Quit(success?0:1);
         }
     }
 }

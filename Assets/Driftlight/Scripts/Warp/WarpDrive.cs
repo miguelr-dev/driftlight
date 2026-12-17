@@ -1,4 +1,3 @@
-using System;
 using System.Collections;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -7,40 +6,18 @@ using UnityEngine.SceneManagement;
 
 namespace Driftlight
 {
-    /// <summary>
-    /// Hold the warp key to charge, then the ship lines up with its destination, punches to warp
-    /// speed through a streaking tunnel, fades to white and loads the destination scene.
-    /// </summary>
+    /// <summary>Automatic jump between cleared orbits.</summary>
     [RequireComponent(typeof(ShipController))]
     public class WarpDrive : MonoBehaviour
     {
-        [Header("Destination")]
-        public string destinationScene = "Verdance";
-        public string destinationName = "VERDANCE";
-        [Tooltip("Object in the sky the ship turns toward when it jumps (the planet).")]
-        public Transform destinationMarker;
-
-        [Header("Unlocking")]
-        [Tooltip("The warp drive stays locked until this encounter is cleared. Leave empty to start unlocked.")]
-        public EncounterDirector unlockAfter;
-
-        [Header("Feel")]
-        public float chargeTime = 1.8f;
         public float tunnelTime = 2.4f;
         public float warpSpeed = 2500f;
         [Tooltip("Particle system parented to the camera, simulating in local space.")]
         public ParticleSystem streaks;
 
-        [NonSerialized] public bool chargeHeld;
-
-        public bool Unlocked { get; private set; }
-        public bool Engaged { get; private set; }
-        public float Charge01 { get; private set; }
-
         ShipController ship;
         ChaseCamera chase;
         Volume volume;
-        AudioSource chargeAudio;
         float streakBudget;
 
         void Start()
@@ -49,53 +26,14 @@ namespace Driftlight
             chase = FindAnyObjectByType<ChaseCamera>();
             CreateWarpVolume();
 
-            chargeAudio = gameObject.AddComponent<AudioSource>();
-            chargeAudio.clip = Sfx.WarpCharge;
-            chargeAudio.playOnAwake = false;
-            chargeAudio.spatialBlend = 0f;
-            chargeAudio.volume = 0.55f;
-
-            if (unlockAfter && !unlockAfter.IsCleared) unlockAfter.Cleared += Unlock;
-            else Unlock();
         }
 
-        void OnDestroy()
+        public IEnumerator Jump(string destinationName)
         {
-            if (unlockAfter) unlockAfter.Cleared -= Unlock;
-        }
-
-        public void Unlock()
-        {
-            if (Unlocked) return;
-            Unlocked = true;
-            Hud.Instance?.SetObjective($"Hold [F] to warp to {destinationName}");
-        }
-
-        void Update()
-        {
-            if (Engaged) return;
-            float dt = Time.deltaTime;
-            bool charging = Unlocked && chargeHeld && ship.ControlsEnabled;
-
-            if (charging && !chargeAudio.isPlaying && Charge01 <= 0.01f) chargeAudio.Play();
-            if (!charging && chargeAudio.isPlaying) chargeAudio.Stop();
-
-            Charge01 = charging ? Mathf.Min(1f, Charge01 + dt / chargeTime) : Mathf.MoveTowards(Charge01, 0f, dt * 1.5f);
-            ApplyEffects(Charge01 * 0.3f);
-            if (charging) ChaseCamera.Shake(dt * 0.5f * Charge01);
-
-            if (Charge01 >= 1f) StartCoroutine(Engage());
-        }
-
-        IEnumerator Engage()
-        {
-            Engaged = true;
             ship.ControlsEnabled = false;
             if (ship.Body) ship.Body.detectCollisions = false;
 
-            Vector3 direction = destinationMarker
-                ? (destinationMarker.position - transform.position).normalized
-                : transform.forward;
+            Vector3 direction = transform.forward;
             ship.alignDirection = direction;
 
             Hud.Instance?.SetObjective(null);
@@ -116,12 +54,12 @@ namespace Driftlight
                 if (!fading && t > tunnelTime - 0.6f)
                 {
                     fading = true;
-                    ScreenFader.FadeTo(Color.white, 0.55f);
+                    ScreenFader.FadeTo(Color.black, 0.55f);
                 }
                 yield return null;
             }
 
-            SceneManager.LoadScene(destinationScene);
+            SceneManager.LoadScene("Space");
         }
 
         void ApplyEffects(float intensity)

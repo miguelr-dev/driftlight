@@ -1,186 +1,161 @@
-using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 namespace Driftlight
 {
-    // Lives with the scene HUD. The run itself survives scene changes in GameState.
-    public class Campaign : MonoBehaviour
+    public sealed class Campaign : MonoBehaviour
     {
-        public enum Page { Gameplay, StartRun, Log, Outfit, Departure, Ending, Loading }
+        public enum Page { Gameplay, StartRun, Ending, Loading }
         public static Campaign Instance { get; private set; }
         public static bool Blocked => Instance && (Instance.Current != Page.Gameplay || Instance.changed == Time.frameCount);
         public Page Current { get; private set; }
-        FlightSettings ui;
-        GameObject panel;
         int changed = -1;
-        string next;
-        float previousScale;
+        FlightSettings ui;
         Canvas flightHud;
-        GameObject settings;
+        GameObject panel;
+        GameState.Run saved;
+        Text note, soundLabel;
+        bool confirmNew;
 
         public void Initialize(Canvas hud)
         {
             Instance = this;
             ui = GetComponent<FlightSettings>();
             flightHud = hud;
-            settings = ui.SettingsButton;
-            string level = gameObject.scene.name;
-            GameState.EnterLevel(level);
-            if (level == "Space" && !GameState.Started && string.IsNullOrEmpty(DemoMode.StartScene))
+            AdaptiveMusic.Ensure();
+            if (GameState.Started) return;
+            saved = GameState.ReadSave();
+            var t = Open(Page.StartRun);
+            Label(t, "O R B I T A L     /     F I G H T E R    W I N G", 342, 19, Hud.Amber);
+            Label(t, "D R I F T L I G H T", 278, 56, Color.white);
+            Label(t, "Four planets. Three waves each. Stay in the fight.", 218, 24, Hud.Accent);
+            Label(t,"THREAT",190,15,Hud.Accent,565);
+            for (int i = 0; i < GameState.Planets; i++)
             {
-                Open(Page.StartRun, "D R I F T L I G H T", "OUTER SYSTEM    /    THE DRIFT",
-                    "A signal is repeating from a silent star system.\nClear the relay and follow it home.\n\nTrackpad to steer     /     Hold Space to fire\nWASD to fly     /     Double-tap W to boost     /     Esc for settings");
-                ActionButton("[ENTER]    BEGIN FLIGHT", -176, Advance);
-                ActionButton("QUIT", -242, Quit);
+                float y = 152 - i*51;
+                Label(t,$"0{i+1}     {GameState.Names[i]}",y,21,Color.white);
+                Label(t,GameState.Sites[i],y,20,new Color(.66f,.78f,.88f),242);
+                for (int j=0; j<4; j++)
+                    FlightSettings.Image(t,"Threat",new Vector2(227+j*30,y),new Vector2(22,10),
+                        j<=i ? Color.Lerp(Hud.Accent,Hud.Warning,i/3f) : new Color(.13f,.2f,.27f));
             }
+            note = Label(t, saved == null ? "Checkpoint after every wave" : "Saved flight available", -62, 20, Hud.Amber);
+            Action(t, "[ENTER]     LAUNCH", -124, Advance, Hud.Accent);
+            if (saved != null)
+                Action(t,$"[C]     CONTINUE    /    {GameState.Names[saved.Sector]}    /    WAVE {saved.Wave+1}",-194,Resume,Hud.Violet);
+            else Label(t,"Automatic jump after each third wave",-194,20,Color.white);
+            Label(t,"Trackpad to steer     /     W to fly, double-tap to boost     /     Space to fire",-268,20,Color.white);
+            Label(t,"Esc to pause",-306,20,Color.white);
+            soundLabel = ui.Button(t,GameAudio.Label,new Vector2(193,-366),new Vector2(310,44),GameAudio.Toggle).GetComponentInChildren<Text>();
+            ui.Button(t,"QUIT",new Vector2(-276,-366),new Vector2(150,44),Quit);
         }
 
-        void OnDestroy()
+        Transform Open(Page page)
         {
-            if (panel) Time.timeScale = previousScale;
-            if (Instance == this) Instance = null;
-        }
-
-        void Open(Page page, string title, string kicker, string body)
-        {
-            if (!panel) previousScale = Time.timeScale;
-            else { panel.SetActive(false); Destroy(panel); }
             Current = page;
             changed = Time.frameCount;
-            Time.timeScale = 0f;
+            Time.timeScale = 0;
             CursorLock.SetLocked(false);
             flightHud.enabled = false;
-            settings.SetActive(false);
-
-            var shade = FlightSettings.Image(ui.CanvasRoot, "Transmission", Vector2.zero, Vector2.zero, new Color(0.008f, 0.018f, 0.055f, 0.58f));
+            ui.SettingsButton.SetActive(false);
+            var shade = FlightSettings.Image(ui.CanvasRoot,"Flight menu",Vector2.zero,Vector2.zero,new Color(.008f,.018f,.05f,.22f));
             shade.rectTransform.anchorMin = Vector2.zero;
             shade.rectTransform.anchorMax = Vector2.one;
             panel = shade.gameObject;
-            var frame = FlightSettings.Image(panel.transform, "Console", Vector2.zero, new Vector2(1020, 620), new Color(0.027f, 0.055f, 0.103f, 0.94f));
-            Transform t = frame.transform;
-            FlightSettings.Image(t, "Signal", new Vector2(0, 308), new Vector2(1020, 4), Hud.Violet);
-            ui.Label(t, kicker, new Vector2(0, 241), new Vector2(940, 40), 21, Hud.Violet);
-            ui.Label(t, title, new Vector2(0, 165), new Vector2(940, 80), 49, Hud.Accent);
-            var copy = ui.Label(t, body, new Vector2(0, page == Page.Outfit ? 84 : -9), new Vector2(890, 244), 25, Color.white);
-            copy.lineSpacing = 1.24f;
-            copy.verticalOverflow = VerticalWrapMode.Overflow;
-            Debug.Log($"[CAMPAIGN] {page} | fragments={GameState.FragmentsFound} salvage={GameState.Salvage}");
+            var plate = FlightSettings.Image(panel.transform,"Navigation",Vector2.zero,new Vector2(800,846),new Color(.014f,.035f,.065f,.95f));
+            if (page == Page.StartRun)
+            {
+                plate.rectTransform.anchorMin = plate.rectTransform.anchorMax = new Vector2(.25f,.5f);
+                plate.rectTransform.anchoredPosition = new Vector2(24,0);
+            }
+            FlightSettings.Image(plate.transform,"Stripe",new Vector2(0,421),new Vector2(800,4),Hud.Accent);
+            return plate.transform;
         }
 
-        void ActionButton(string label, float y, UnityEngine.Events.UnityAction action)
+        Text Label(Transform t,string value,float y,int size,Color color,float x=0)
         {
-            var button = ui.Button(panel.transform, label, new Vector2(0, y), new Vector2(756, 53), action);
-            var colors = button.colors;
-            colors.highlightedColor = new Color(0.6f, 1f, 1f);
-            button.colors = colors;
+            var label = ui.Label(t,value,new Vector2(x/2,y),new Vector2(700-x,64),size,color);
+            label.alignment = TextAnchor.MiddleLeft;
+            return label;
         }
 
-        void Close(Page page)
+        void Action(Transform t,string title,float y,UnityEngine.Events.UnityAction action,Color tint)
         {
+            var button = ui.Button(t,title,new Vector2(0,y),new Vector2(700,57),action);
+            button.image.color = tint;
+            var text = button.GetComponentInChildren<Text>();
+            text.color = new Color(.02f,.04f,.07f);
+            text.fontStyle = FontStyle.Bold;
+        }
+
+        void Close(bool reload)
+        {
+            if (!panel) return;
             panel.SetActive(false);
             Destroy(panel);
-            panel = null;
-            Time.timeScale = previousScale;
-            Current = page;
+            Time.timeScale = 1;
+            Current = reload ? Page.Loading : Page.Gameplay;
             changed = Time.frameCount;
-            flightHud.enabled = page == Page.Gameplay;
-            settings.SetActive(page == Page.Gameplay);
-            CursorLock.SetLocked(!DemoMode.Autoplay && page == Page.Gameplay && PlayerPrefs.GetInt(ShipPlayerInput.KeyboardModeKey, 0) == 0);
-        }
-
-        public void ReadFragment(string title, string log)
-        {
-            int count = GameState.FragmentsFound;
-            next = count == 1 ? "Cinder" : "Source";
-            string speaker = count == 1 ? "VERDANCE    /    THE GARDENER" : count == 2 ? "CINDER    /    THE FORGE-KEEPER" : "THE SOURCE    /    YOUR MOTHER";
-            Open(Page.Log, title, speaker, log);
-            ActionButton(count == 3 ? "[ENTER]    LEAVE THE SYSTEM" : "[ENTER]    PREPARE FOR " + next.ToUpperInvariant(), -212, Advance);
+            if (reload) { SceneManager.LoadScene("Space"); return; }
+            flightHud.enabled = true;
+            ui.SettingsButton.SetActive(true);
+            CursorLock.SetLocked(!DemoMode.Autoplay && PlayerPrefs.GetInt(ShipPlayerInput.KeyboardModeKey,0)==0);
         }
 
         void Update()
         {
+            if (soundLabel) soundLabel.text = GameAudio.Label;
+            if (Current == Page.Gameplay && GameState.Started) GameState.Current.seconds += Time.deltaTime;
             if (!panel || Time.frameCount == changed || DemoMode.Autoplay || !Application.isFocused) return;
-            var keys = Keyboard.current;
-            if (keys == null) return;
-            if (Current == Page.Outfit)
-            {
-                if (keys.digit1Key.wasPressedThisFrame) Choose(GameState.Upgrade.Shields);
-                else if (keys.digit2Key.wasPressedThisFrame) Choose(GameState.Upgrade.Blasters);
-                else if (keys.digit3Key.wasPressedThisFrame) Choose(GameState.Upgrade.Boost);
-                else if (keys.fKey.wasPressedThisFrame) Advance();
-            }
-            else if (keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame) Advance();
+            var k = Keyboard.current;
+            if (k == null) return;
+            if (k.cKey.wasPressedThisFrame) Resume();
+            else if (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame) Advance();
+        }
+
+        public void Resume()
+        {
+            if (saved == null || Current != Page.StartRun) return;
+            GameState.Begin(saved);
+            Close(true);
         }
 
         public void Advance()
         {
             if (changed == Time.frameCount) return;
-            switch (Current)
+            if (Current == Page.StartRun && saved != null && !confirmNew)
             {
-                case Page.StartRun:
-                    GameState.NewRun();
-                    Close(Page.Gameplay);
-                    break;
-                case Page.Log:
-                    if (GameState.FragmentsFound == 3)
-                    {
-                        Close(Page.Departure);
-                        StartCoroutine(Depart());
-                        return;
-                    }
-                    Open(Page.Outfit, "NEXT STOP    /    " + next.ToUpperInvariant(), $"SHIPYARD    /    {GameState.Salvage} SALVAGE",
-                        $"Spend {GameState.UpgradeCost} salvage on one upgrade for the final fight, or fly on.");
-                    if (GameState.Salvage >= GameState.UpgradeCost)
-                    {
-                        ActionButton("[1]    SHIELDS     /     +40 capacity", 6, () => Choose(GameState.Upgrade.Shields));
-                        ActionButton("[2]    BLASTERS     /     +35% fire rate", -65, () => Choose(GameState.Upgrade.Blasters));
-                        ActionButton("[3]    BOOST     /     +30% speed and faster recharge", -136, () => Choose(GameState.Upgrade.Boost));
-                    }
-                    ActionButton("[F]    CONTINUE WITHOUT UPGRADING", -232, Advance);
-                    break;
-                case Page.Outfit:
-                    Close(Page.Loading);
-                    StartCoroutine(Travel());
-                    break;
-                case Page.Ending:
-                    Close(Page.Loading);
-                    SceneManager.LoadScene("Space");
-                    break;
+                confirmNew = true;
+                changed = Time.frameCount;
+                note.text = "Launch again to replace the saved flight, or press C to continue.";
+                return;
             }
+            if (Current != Page.StartRun && Current != Page.Ending) return;
+            GameState.Begin(new GameState.Run());
+            Close(Current == Page.Ending);
         }
 
-        public void Choose(GameState.Upgrade type)
+        public void Victory()
         {
-            if (Current != Page.Outfit || changed == Time.frameCount || !GameState.Purchase(type)) return;
-            Debug.Log($"[CAMPAIGN] Installed {type}");
-            Advance();
+            var run = GameState.Current;
+            var t = Open(Page.Ending);
+            Label(t,"D R I F T L I G H T    /    FLIGHT REPORT",342,20,Hud.Amber);
+            Label(t,"ALL ORBITS CLEAR",267,55,Color.white);
+            Label(t,"04 PLANETS      /      12 WAVES",193,25,Hud.Accent);
+            Label(t,$"{run.Score:N0}   PTS",92,54,Hud.Amber);
+            Label(t,$"{run.kills} fighters down      /      {run.Accuracy}% accuracy",15,28,Color.white);
+            Label(t,$"{(int)run.seconds/60:00}m {(int)run.seconds%60:00}s      /      {run.retries} retries",-52,24,Hud.Accent);
+            Action(t,"[ENTER]     FLY AGAIN",-174,Advance,Hud.Accent);
+            Action(t,"HANGAR",-246,()=> { GameState.ReturnToMenu(); Close(true); },Hud.Violet);
+            ui.Button(t,"QUIT",new Vector2(-276,-350),new Vector2(150,44),Quit);
+            Debug.Log($"[FLIGHT] VICTORY waves={run.cleared} kills={run.kills} retries={run.retries} shots={run.shots} hits={run.hits}");
         }
 
-        IEnumerator Travel()
+        void OnDestroy()
         {
-            Sfx.Play2D(Sfx.WarpCharge, 0.5f);
-            ScreenFader.FadeTo(Color.white, 1.15f);
-            yield return new WaitForSeconds(1.2f);
-            SceneManager.LoadScene(next);
-        }
-
-        IEnumerator Depart()
-        {
-            var ship = ShipController.Player;
-            Vector3 direction = ship.transform.forward;
-            ship.Body.detectCollisions = false;
-            ship.velocityOverride = direction * 230f;
-            Sfx.Play2D(Sfx.Song);
-            yield return new WaitForSeconds(2.5f);
-            ScreenFader.FadeTo(Color.white, 1.5f);
-            yield return new WaitForSeconds(1.6f);
-            ScreenFader.FadeFrom(Color.white, 2f);
-            Open(Page.Ending, "D R I F T L I G H T", "JOURNEY COMPLETE    /    3 OF 3 FRAGMENTS",
-                "The system lights up behind you.\nFor the first time in years, the signal changes.\nIt stops calling. It sings.\n\nMiguel Reese     /     Mark Guggenheim     /     Enzo Weiss");
-            ActionButton("[ENTER]    PLAY AGAIN", -176, Advance);
-            ActionButton("QUIT", -242, Quit);
+            if (Instance == this) Instance = null;
         }
 
         static void Quit()

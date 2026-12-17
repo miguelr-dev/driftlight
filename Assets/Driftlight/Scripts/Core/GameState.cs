@@ -3,71 +3,97 @@ using UnityEngine;
 
 namespace Driftlight
 {
-    /// <summary>Progress for the current run that carries across scene loads (salvage, signal fragments).</summary>
     public static class GameState
     {
-        public const int TotalFragments = 3;
+        public const int Planets = 4, Waves = 3, TotalWaves = Planets * Waves;
+        public static readonly string[] Names = { "VERDANCE", "GLACIUS", "CINDER", "TEMPEST" };
+        public static readonly string[] Sites = { "Relay belt", "Ice rings", "Orbital foundry", "Storm gates" };
+        public static int Fighters(int waveIndex) => 2 + waveIndex / Waves + waveIndex % Waves;
+        public static int ClearedKills(int waves)
+        {
+            int count = 0;
+            for (int i = 0; i < waves; i++) count += Fighters(i);
+            return count;
+        }
 
-        public static int Salvage { get; private set; }
-        public static int FragmentsFound { get; private set; }
+        [Serializable]
+        public class Run
+        {
+            public int version = 1;
+            public int cleared, shots, hits, kills, retries;
+            public float seconds;
+            public int Sector => Mathf.Min(cleared / Waves, Planets - 1);
+            public int Wave => cleared % Waves;
+            public int Accuracy => shots == 0 ? 0 : Mathf.RoundToInt(100f * hits / shots);
+            public int Score => Mathf.Max(0, kills * 200 + Accuracy * 25 - retries * 100);
+        }
 
-        public enum Upgrade { Shields, Blasters, Boost }
-        public const int UpgradeCost = 40;
-        static readonly int[] ranks = new int[3];
-        public static int Rank(Upgrade type) => ranks[(int)type];
+        public static Run Current { get; private set; } = new Run();
         public static bool Started { get; private set; }
+        static string snapshot;
+        // Separate slots keep both the previous campaign and manual progress safe during tests.
+        static string Key => DemoMode.SaveTest ? "Driftlight.SortieTest.v1" : "Driftlight.Sortie.v1";
+        static bool Persistent => DemoMode.SaveTest || !DemoMode.Autoplay;
 
-        public static bool Purchase(Upgrade type)
+        public static Run ReadSave()
         {
-            if (Salvage < UpgradeCost) return false;
-            Salvage -= UpgradeCost;
-            ranks[(int)type]++;
-            Changed?.Invoke();
-            return true;
-        }
-
-        public static void NewRun()
-        {
-            Salvage = FragmentsFound = 0;
-            Array.Clear(ranks, 0, ranks.Length);
-            Started = true;
-            Changed?.Invoke();
-        }
-
-        // Direct level launches use the same story position as a normal arrival.
-        public static void EnterLevel(string scene)
-        {
-            if (scene == "Space" && Started) NewRun();
-            if (!Started && scene != "Space")
+            if (!Persistent || !PlayerPrefs.HasKey(Key)) return null;
+            try
             {
-                Started = true;
-                if (scene == "Cinder") FragmentsFound = 1;
-                if (scene == "Source") FragmentsFound = 2;
+                var run = JsonUtility.FromJson<Run>(PlayerPrefs.GetString(Key));
+                return run != null && run.version == 1 && run.cleared >= 0 && run.cleared < TotalWaves
+                    && run.kills == ClearedKills(run.cleared) && run.seconds >= 0 && run.shots >= run.hits
+                    && run.hits >= 0 && run.retries >= 0 ? run : null;
             }
+            catch (ArgumentException) { return null; }
         }
 
-        /// <summary>Raised whenever salvage or fragments change.</summary>
-        public static event Action Changed;
-
-        public static void AddSalvage(int amount)
+        public static void ClearSave()
         {
-            Salvage += amount;
-            Changed?.Invoke();
+            if (!Persistent) return;
+            PlayerPrefs.DeleteKey(Key);
+            PlayerPrefs.Save();
         }
 
-        public static void AddFragment()
+        public static void Begin(Run run)
         {
-            FragmentsFound = Mathf.Min(TotalFragments, FragmentsFound + 1);
-            Changed?.Invoke();
+            Current = run;
+            Started = true;
+            Save();
         }
 
-        // Reset when entering Play mode, even with domain reload turned off.
+        static void Save()
+        {
+            snapshot = JsonUtility.ToJson(Current);
+            if (!Persistent) return;
+            if (Current.cleared == TotalWaves) PlayerPrefs.DeleteKey(Key);
+            else PlayerPrefs.SetString(Key, snapshot);
+            PlayerPrefs.Save();
+        }
+
+        public static void ClearWave()
+        {
+            if (Current.cleared >= TotalWaves || Current.kills != ClearedKills(Current.cleared + 1))
+                throw new InvalidOperationException("Cannot advance before the entire squadron is down.");
+            Current.cleared++;
+            Save();
+        }
+
+        public static void Retry()
+        {
+            float time = Current.seconds;
+            Current = JsonUtility.FromJson<Run>(snapshot);
+            Current.seconds = time;
+            Current.retries++;
+            Save();
+        }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetForPlayMode()
+        public static void ReturnToMenu()
         {
-            Changed = null;
-            NewRun();
             Started = false;
+            Current = new Run();
+            snapshot = null;
         }
     }
 }

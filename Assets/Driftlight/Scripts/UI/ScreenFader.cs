@@ -70,7 +70,7 @@ namespace Driftlight
         void Update()
         {
             if (!running) return;
-            elapsed += Time.unscaledDeltaTime;
+            elapsed += DemoMode.Verify ? Time.captureDeltaTime : Time.unscaledDeltaTime;
             float k = Mathf.Clamp01(elapsed / duration);
             image.color = Color.Lerp(from, to, k * k * (3f - 2f * k));
             if (k >= 1f) running = false;

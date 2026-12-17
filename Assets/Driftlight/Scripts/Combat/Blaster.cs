@@ -64,10 +64,11 @@ namespace Driftlight
 
             var projectile = Instantiate(projectilePrefab, muzzle.position, Quaternion.LookRotation(direction));
             Vector3 shooterVelocity = body ? body.linearVelocity : externalVelocity;
+            if (team == Team.Enemy) projectile.damage *= 1f + .35f * GameState.Current.Sector;
             projectile.Launch(team, transform.root, direction, shooterVelocity);
 
             Sfx.Play(team == Team.Player ? Sfx.PlayerShot : Sfx.EnemyShot, muzzle.position, volume);
-            if (team == Team.Player) PlayerShots++; else EnemyShots++;
+            if (team == Team.Player) { PlayerShots++; GameState.Current.shots++; } else EnemyShots++;
             Fired?.Invoke();
         }
 
@@ -81,6 +82,7 @@ namespace Driftlight
             float boltSpeed = projectilePrefab ? projectilePrefab.speed : 300f;
             foreach (var drone in EnemyDrone.Active)
             {
+                if (!drone.Targetable) continue;
                 Vector3 toDrone = drone.transform.position - ray.origin;
                 Vector3 lead = drone.transform.position + drone.Velocity * (toDrone.magnitude / boltSpeed);
                 float angle = Vector3.Angle(ray.direction, lead - ray.origin);

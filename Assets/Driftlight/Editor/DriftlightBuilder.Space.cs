@@ -41,7 +41,7 @@ namespace Driftlight.EditorTools
 
             var world = new GameObject("World").transform;
             BuildDeadStar(world);
-            var verdance = BuildVerdanceFromOrbit(world);
+            BuildVerdanceFromOrbit(world);
             BuildRelayStation(world);
             BuildAsteroidField(world);
 
@@ -67,9 +67,7 @@ namespace Driftlight.EditorTools
 
             // The warp drive lives on the ship prefab; scene objects are wired up on this instance.
             var warp = ship.GetComponent<WarpDrive>();
-            warp.destinationMarker = verdance;
             warp.streaks = streaks;
-            warp.unlockAfter = encounter;
             PrefabUtility.RecordPrefabInstancePropertyModifications(warp);
 
             SaveScene(scene, SpaceScenePath, 0);
@@ -116,9 +114,7 @@ namespace Driftlight.EditorTools
 
             root.AddComponent<PlayerShipDamage>().explosionPrefab = combat.bigExplosion;
 
-            var warp = root.AddComponent<WarpDrive>();
-            warp.destinationScene = "Verdance";
-            warp.destinationName = "VERDANCE";
+            root.AddComponent<WarpDrive>();
 
             return SavePrefab(root, "Player Ship");
         }
@@ -316,9 +312,18 @@ namespace Driftlight.EditorTools
 
         // ------------------------------------------------------------------ asteroids
 
+        // Keep the detailed render meshes. PhysX limits each convex collision hull to 255 faces.
+        public static void BuildAsteroidHulls()
+        {
+            for (int i = 1; i <= 4; i++)
+                SaveMesh(AsteroidMesh(i, 2), $"Asteroid {i} Hull");
+            AssetDatabase.SaveAssets();
+        }
+
         static void BuildAsteroidField(Transform world)
         {
             var field = Empty("Asteroid Field", world, Vector3.zero).transform;
+            BuildAsteroidHulls();
             var meshes = new Mesh[4];
             for (int i = 0; i < meshes.Length; i++) meshes[i] = SaveMesh(AsteroidMesh(i + 1), $"Asteroid {i + 1}");
             var materials = new[]
@@ -356,7 +361,8 @@ namespace Driftlight.EditorTools
         static void AddAsteroid(Transform parent, Mesh[] meshes, Material[] materials, System.Random random, Vector3 position, float size, int index)
         {
             float R() => (float)random.NextDouble();
-            var mesh = meshes[random.Next(meshes.Length)];
+            int variant = random.Next(meshes.Length);
+            var mesh = meshes[variant];
             var go = new GameObject($"Asteroid {index}");
             go.transform.SetParent(parent, false);
             go.transform.localPosition = position;
@@ -365,7 +371,7 @@ namespace Driftlight.EditorTools
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             go.AddComponent<MeshRenderer>().sharedMaterial = materials[random.Next(materials.Length)];
             var collider = go.AddComponent<MeshCollider>();
-            collider.sharedMesh = mesh;
+            collider.sharedMesh = AssetDatabase.LoadAssetAtPath<Mesh>($"{MeshesDir}/Asteroid {variant+1} Hull.asset");
             collider.convex = true;
             if (R() < 0.35f)
                 go.AddComponent<Rotator>().degreesPerSecond = new Vector3(R() - 0.5f, R() - 0.5f, R() - 0.5f) * 14f;
